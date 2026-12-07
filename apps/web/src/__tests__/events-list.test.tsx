@@ -56,7 +56,7 @@ describe("US-02 – Parcourir les événements à l'accueil", () => {
     renderHome();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
   });
 
