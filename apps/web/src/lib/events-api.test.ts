@@ -46,7 +46,9 @@ describe("fetchEvents", () => {
   it("échoue quand le serveur répond une erreur", async () => {
     stubFetch({ error: "boom" }, { status: 500 });
 
-    await expect(fetchEvents("")).rejects.toThrow("500");
+    await expect(fetchEvents("")).rejects.toMatchObject({
+      message: expect.stringContaining("500"),
+    });
   });
 
   it("refuse une réponse qui ne suit pas le contrat", async () => {
