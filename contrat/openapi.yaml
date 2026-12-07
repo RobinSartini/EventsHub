@@ -189,6 +189,28 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /cities:
+    get:
+      summary: Récupérer les villes
+      description: >
+        Les villes qui ont au moins un événement publié, sans doublon, triées par ordre alphabétique.
+        Public, sans pagination. Sert à proposer des valeurs pour le filtre `city` de `GET /events`.
+      security: []
+      responses:
+        "200":
+          description: >
+            Noms des villes, triés par ordre alphabétique. Tableau vide `[]` s'il n'y a aucun événement
+            publié, comme les autres listes du contrat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: [Lyon, Paris, Valence]
+        "500":
+          description: Erreur interne du serveur.
+
   /users:
     get:
       summary: Récupérer la liste des utilisateurs (admin)
