@@ -172,7 +172,9 @@ paths:
       security: []
       responses:
         "200":
-          description: Liste des villes.
+          description: >
+            Noms des villes, triés par ordre alphabétique. Tableau vide `[]` s'il n'y a aucun événement
+            publié, comme les autres listes du contrat.
           content:
             application/json:
               schema:
