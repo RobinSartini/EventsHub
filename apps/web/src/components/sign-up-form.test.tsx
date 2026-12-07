@@ -38,14 +38,14 @@ describe("SignUpForm – validation alignée sur le serveur", () => {
   it("refuse un nom fait uniquement d'espaces, comme le serveur", async () => {
     await fillAndSubmit({ name: "   " });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/au moins 2 caractères/i);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/au moins 2 caractères/i);
     expect(authClient.signUp.email).not.toHaveBeenCalled();
   });
 
   it("refuse un mot de passe de plus de 128 caractères", async () => {
     await fillAndSubmit({ name: "Ada", password: "a".repeat(129) });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/au plus 128 caractères/i);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/au plus 128 caractères/i);
     expect(authClient.signUp.email).not.toHaveBeenCalled();
   });
 });
