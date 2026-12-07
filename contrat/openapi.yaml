@@ -84,6 +84,31 @@ paths:
             minimum: -180
             maximum: 180
           description: Longitude de l'utilisateur. Toujours avec `lat`.
+        - name: radius
+          in: query
+          schema:
+            type: number
+            minimum: 1
+            maximum: 100
+          description: >
+            Rayon en kilomètres autour de `lat`/`lng` (obligatoires). Garde les événements à `radius` km
+            ou moins ; les événements sans coordonnées sont exclus. Se combine avec les deux tris.
+        - name: accessible
+          in: query
+          schema:
+            type: boolean
+          description: "`true` : seulement les événements accessibles. `false` ou absent : pas de filtre."
+        - name: kidFriendly
+          in: query
+          schema:
+            type: boolean
+          description: "`true` : seulement les événements adaptés aux enfants. `false` ou absent : pas de filtre."
+        - name: maxPriceCents
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
           in: query
@@ -109,11 +134,59 @@ paths:
           description: >
             Paramètres invalides (page, pageSize, date malformée, from après to, `q`, `category` ou `city` de plus de
             100 caractères, `lat` sans `lng`
-            ou l'inverse, `sort=distance` sans position).
+            ou l'inverse, `sort=distance` ou `radius` sans position, `radius` hors de 1 à 100,
+            `accessible` ou `kidFriendly` autre que `true`/`false`, `maxPriceCents` négatif ou non entier).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/map:
+    get:
+      summary: Récupérer les événements d'une zone de la carte
+      description: >
+        Les événements publiés qui ont des coordonnées et se trouvent dans la zone `bbox`, triés par
+        date de début croissante. Au plus 500 événements, sans pagination. Public, sans authentification.
+      security: []
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "2.22,48.81,2.47,48.90"
+          description: >
+            Zone visible de la carte : `minLng,minLat,maxLng,maxLat` (ordre GeoJSON), en degrés.
+            `minLng` ≤ `maxLng` et `minLat` ≤ `maxLat` ; une zone qui traverse l'antiméridien est refusée.
+      responses:
+        "200":
+          description: >
+            Les événements publiés de la zone qui ont des coordonnées, triés par date de début croissante,
+            500 au plus. Tableau vide `[]` si la zone n'en contient aucun.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 500
+                items:
+                  $ref: "#/components/schemas/Event"
+        "400":
+          description: >
+            `bbox` absent, mal formé (pas 4 nombres séparés par des virgules), hors bornes (longitude entre
+            -180 et 180, latitude entre -90 et 90) ou avec un minimum supérieur au maximum. `error` vaut
+            `Invalid query` et `details.bbox` donne la raison.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                success: false
+                status: 400
+                error: Invalid query
+                details:
+                  bbox: [bbox minimums must not exceed maximums]
         "500":
           description: Erreur interne du serveur.
 
@@ -160,6 +233,28 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Category"
+        "500":
+          description: Erreur interne du serveur.
+
+  /cities:
+    get:
+      summary: Récupérer les villes
+      description: >
+        Les villes qui ont au moins un événement publié, sans doublon, triées par ordre alphabétique.
+        Public, sans pagination. Sert à proposer des valeurs pour le filtre `city` de `GET /events`.
+      security: []
+      responses:
+        "200":
+          description: >
+            Noms des villes, triés par ordre alphabétique. Tableau vide `[]` s'il n'y a aucun événement
+            publié, comme les autres listes du contrat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: [Lyon, Paris, Valence]
         "500":
           description: Erreur interne du serveur.
 
