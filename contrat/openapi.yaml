@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.5.0
+  version: 1.8.0
 paths:
   /events:
     get:
@@ -110,6 +110,42 @@ paths:
             Paramètres invalides (page, pageSize, date malformée, from après to, `q`, `category` ou `city` de plus de
             100 caractères, `lat` sans `lng`
             ou l'inverse, `sort=distance` sans position).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/map:
+    get:
+      summary: Récupérer les événements d'une zone de la carte
+      description: >
+        Les événements publiés qui ont des coordonnées et se trouvent dans la zone `bbox`, triés par
+        date de début croissante. Au plus 500 événements, sans pagination. Public, sans authentification.
+      security: []
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "2.22,48.81,2.47,48.90"
+          description: >
+            Zone visible de la carte : `minLng,minLat,maxLng,maxLat` (ordre GeoJSON), en degrés.
+            `minLng` ≤ `maxLng` et `minLat` ≤ `maxLat` ; une zone qui traverse l'antiméridien est refusée.
+      responses:
+        "200":
+          description: Événements de la zone.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 500
+                items:
+                  $ref: "#/components/schemas/Event"
+        "400":
+          description: "`bbox` absent, mal formé, hors bornes ou avec un minimum supérieur au maximum."
           content:
             application/json:
               schema:
