@@ -153,7 +153,7 @@ describe("US-05 – Rechercher un événement par mot-clé", () => {
     renderSearch();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
     expect(screen.queryByText(/aucun résultat/i)).not.toBeInTheDocument();
   });
