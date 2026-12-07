@@ -52,6 +52,19 @@ export const listEventsQuery = z
 
 export type ListEventsQuery = z.infer<typeof listEventsQuery>;
 
+const longitude = z.number().min(-180).max(180);
+const latitude = z.number().min(-90).max(90);
+
+export const mapEventsQuery = z.object({
+  bbox: z
+    .string()
+    .transform((value) => value.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN)))
+    .pipe(z.tuple([longitude, latitude, longitude, latitude]))
+    .refine(([minLng, minLat, maxLng, maxLat]) => minLng <= maxLng && minLat <= maxLat, {
+      message: "bbox minimums must not exceed maximums",
+    }),
+});
+
 export type Event = {
   id: string;
   name: string;
