@@ -70,6 +70,32 @@ export type Category = {
 
 export const eventStatuses = ["published", "cancelled"] as const;
 
+export const createEventBody = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(5000).nullable().optional(),
+    categoryId: z.string().min(1).nullable().optional(),
+    startDate: z.iso.datetime({ offset: true }),
+    endDate: z.iso.datetime({ offset: true }).nullable().optional(),
+    location: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+    capacity: z.number().int().min(1).nullable().optional(),
+    priceCents: z.number().int().min(0).optional(),
+    isAccessible: z.boolean().optional(),
+    isKidFriendly: z.boolean().optional(),
+  })
+  .strict()
+  .refine((body) => !body.endDate || new Date(body.endDate) >= new Date(body.startDate), {
+    message: "endDate must be after startDate",
+    path: ["endDate"],
+  })
+  .refine((body) => (body.latitude == null) === (body.longitude == null), {
+    message: "latitude and longitude go together",
+    path: ["longitude"],
+  });
+
 export const listAdminEventsQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
