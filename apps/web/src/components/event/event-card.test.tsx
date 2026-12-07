@@ -34,13 +34,13 @@ describe("EventCard", () => {
   it("affiche le prix par personne", () => {
     renderCard();
 
-    expect(screen.getByText(/^12\s€$/).parentElement).toHaveTextContent(/^12\s€ par personne$/);
+    expect(screen.getByText(/^12\s€$/).parentElement?.textContent).toMatch(/^12\s€ par personne$/);
   });
 
   it("affiche Gratuit sans « par personne »", () => {
     renderCard({ event: { ...NUIT_FLUO, priceCents: 0 } });
 
-    expect(screen.getByText("Gratuit").parentElement).toHaveTextContent(/^Gratuit$/);
+    expect(screen.getByText("Gratuit").parentElement?.textContent).toMatch(/^Gratuit$/);
   });
 
   it("s'affiche avec seulement un nom et une date", () => {
