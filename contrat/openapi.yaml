@@ -136,7 +136,9 @@ paths:
             `minLng` ≤ `maxLng` et `minLat` ≤ `maxLat` ; une zone qui traverse l'antiméridien est refusée.
       responses:
         "200":
-          description: Événements de la zone.
+          description: >
+            Les événements publiés de la zone qui ont des coordonnées, triés par date de début croissante,
+            500 au plus. Tableau vide `[]` si la zone n'en contient aucun.
           content:
             application/json:
               schema:
@@ -145,11 +147,20 @@ paths:
                 items:
                   $ref: "#/components/schemas/Event"
         "400":
-          description: "`bbox` absent, mal formé, hors bornes ou avec un minimum supérieur au maximum."
+          description: >
+            `bbox` absent, mal formé (pas 4 nombres séparés par des virgules), hors bornes (longitude entre
+            -180 et 180, latitude entre -90 et 90) ou avec un minimum supérieur au maximum. `error` vaut
+            `Invalid query` et `details.bbox` donne la raison.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+              example:
+                success: false
+                status: 400
+                error: Invalid query
+                details:
+                  bbox: [bbox minimums must not exceed maximums]
         "500":
           description: Erreur interne du serveur.
 
