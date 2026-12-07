@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.9.0
+  version: 1.10.0
 paths:
   /events:
     get:
@@ -526,6 +526,24 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+    delete:
+      summary: Retirer un événement de mes favoris
+      description: >
+        Retire l'événement des favoris de l'utilisateur connecté. Idempotent : retirer un favori
+        absent, ou d'un événement supprimé, répond aussi 204.
+      security:
+        - cookieAuth: []
+      responses:
+        "204":
+          description: L'événement n'est plus dans les favoris.
+        "401":
+          description: Non authentifié.
           content:
             application/json:
               schema:
