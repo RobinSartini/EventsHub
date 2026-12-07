@@ -91,7 +91,7 @@ describe("US-01 – POST /api/auth/sign-up/email", () => {
     await fillSignUp();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/données invalides/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/données invalides/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -102,7 +102,7 @@ describe("US-01 – POST /api/auth/sign-up/email", () => {
     await fillSignUp();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/email.*déjà utilisé/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/email.*déjà utilisé/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -113,7 +113,7 @@ describe("US-01 – POST /api/auth/sign-up/email", () => {
     await fillSignUp();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -140,7 +140,7 @@ describe("US-01 – POST /api/auth/sign-in/email", () => {
     await fillSignIn();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/données invalides/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/données invalides/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -151,7 +151,7 @@ describe("US-01 – POST /api/auth/sign-in/email", () => {
     await fillSignIn();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/identifiants incorrects/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/identifiants incorrects/i);
     });
     // Une seule annonce : l'alerte du formulaire, pas de toast en double.
     expect(toast.error).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("US-01 – POST /api/auth/sign-in/email", () => {
     await fillSignIn();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
