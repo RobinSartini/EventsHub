@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.5.0
+  version: 1.9.0
 paths:
   /events:
     get:
@@ -494,6 +494,38 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: Stripe indisponible.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /me/favorites/{eventId}:
+    parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Ajouter un événement à mes favoris
+      description: >
+        Ajoute l'événement aux favoris de l'utilisateur connecté. Idempotent : ajouter un favori
+        déjà présent ne change rien et répond aussi 204.
+      security:
+        - cookieAuth: []
+      responses:
+        "204":
+          description: L'événement est dans les favoris.
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
           content:
             application/json:
               schema:
