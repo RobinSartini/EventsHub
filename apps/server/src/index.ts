@@ -11,6 +11,7 @@ import { authRoutes } from "@/routes/auth";
 import { categoryRoutes } from "@/routes/categories";
 import { cityRoutes } from "@/routes/cities";
 import { eventRoutes } from "@/routes/events";
+import { favoriteRoutes } from "@/routes/favorites";
 import { userRoutes } from "@/routes/users";
 import { errorHandler } from "@/errors";
 
@@ -36,6 +37,7 @@ app.route("/categories", categoryRoutes);
 app.route("/cities", cityRoutes);
 app.route("/users", userRoutes);
 app.route("/admin/events", adminEventRoutes);
+app.route("/me/favorites", favoriteRoutes);
 
 app.use(
   "/trpc/*",
