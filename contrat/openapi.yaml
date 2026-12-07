@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.15.0
+  version: 1.16.0
 paths:
   /events:
     get:
@@ -121,7 +121,8 @@ paths:
     get:
       summary: Récupérer la fiche d'un événement
       description: >
-        Renvoie un événement par son id, publié ou annulé (`status` permet d'afficher l'annulation).
+        Renvoie un événement par son id, publié ou annulé (`status` permet d'afficher l'annulation),
+        avec ses places restantes (`remainingSeats`).
         Public, sans authentification.
       security: []
       parameters:
@@ -640,7 +641,9 @@ paths:
     post:
       summary: M'inscrire à un événement
       description: >
-        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié accepte des inscriptions.
+        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié accepte des inscriptions,
+        une seule fois par utilisateur, et dans la limite de `capacity` (`null` : illimité). Quand deux
+        personnes prennent la dernière place en même temps, une seule inscription réussit.
       security:
         - cookieAuth: []
       parameters:
@@ -669,7 +672,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Événement annulé.
+          description: Événement annulé, complet, ou utilisateur déjà inscrit.
           content:
             application/json:
               schema:
@@ -1005,6 +1008,13 @@ components:
           description: >
             Distance en kilomètres depuis `lat`/`lng`. Présent seulement quand la position est fournie ;
             `null` si l'événement n'a pas de coordonnées.
+        remainingSeats:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >
+            Places restantes : `capacity` moins le nombre d'inscriptions, jamais négatif. Présent
+            seulement dans `GET /events/{id}` ; `null` si la capacité est illimitée.
 
     Category:
       type: object
