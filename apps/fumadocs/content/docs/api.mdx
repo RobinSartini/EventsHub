@@ -34,11 +34,13 @@ npx @stoplight/prism-cli mock contrat/openapi.yaml -p 4010
 
 Une inscription est un billet (modèle `Ticket`) : son id sert aussi d'id de billet.
 
-| Méthode  | Route                        | Accès        | Rôle                         |
-| -------- | ---------------------------- | ------------ | ---------------------------- |
-| `POST`   | `/events/{id}/registrations` | connecté     | M'inscrire                   |
-| `DELETE` | `/registrations/{id}`        | inscrit      | Me désinscrire               |
-| `GET`    | `/me/registrations`          | connecté     | Mes inscriptions             |
-| `GET`    | `/tickets/{id}`              | inscrit      | Mon billet avec son QR code  |
-| `GET`    | `/tickets/{id}/pdf`          | inscrit      | Mon billet en PDF            |
-| `POST`   | `/tickets/{id}/scan`         | organisateur | Scanner un billet à l'entrée |
+| Méthode  | Route                               | Accès        | Rôle                         |
+| -------- | ----------------------------------- | ------------ | ---------------------------- |
+| `POST`   | `/events/{id}/registrations`        | connecté     | M'inscrire                   |
+| `GET`    | `/events/{id}/registrations`        | organisateur | Voir les inscrits            |
+| `GET`    | `/events/{id}/registrations/export` | organisateur | Exporter les inscrits en CSV |
+| `DELETE` | `/registrations/{id}`               | inscrit      | Me désinscrire               |
+| `GET`    | `/me/registrations`                 | connecté     | Mes inscriptions             |
+| `GET`    | `/tickets/{id}`                     | inscrit      | Mon billet avec son QR code  |
+| `GET`    | `/tickets/{id}/pdf`                 | inscrit      | Mon billet en PDF            |
+| `POST`   | `/tickets/{id}/scan`                | organisateur | Scanner un billet à l'entrée |
