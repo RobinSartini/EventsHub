@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.10.0
+  version: 1.11.0
 paths:
   /events:
     get:
@@ -589,6 +589,32 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: Stripe indisponible.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /me/favorites:
+    get:
+      summary: Récupérer mes favoris
+      description: >
+        Les événements favoris de l'utilisateur connecté, du dernier ajouté au premier, annulés compris
+        (`status` permet de l'afficher). Sans pagination. Tableau vide s'il n'y a aucun favori.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Liste des favoris.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Event"
+        "401":
+          description: Non authentifié.
           content:
             application/json:
               schema:
