@@ -29,3 +29,13 @@ Pour explorer l'API sans lancer le serveur, démarrez un mock à partir du contr
 ```bash
 npx @stoplight/prism-cli mock contrat/openapi.yaml -p 4010
 ```
+
+## Inscriptions
+
+Une inscription est un billet (modèle `Ticket`) : son id sert aussi d'id de billet.
+
+| Méthode  | Route                        | Accès    | Rôle             |
+| -------- | ---------------------------- | -------- | ---------------- |
+| `POST`   | `/events/{id}/registrations` | connecté | M'inscrire       |
+| `DELETE` | `/registrations/{id}`        | inscrit  | Me désinscrire   |
+| `GET`    | `/me/registrations`          | connecté | Mes inscriptions |

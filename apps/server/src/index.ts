@@ -8,6 +8,7 @@ import { logger } from "hono/logger";
 
 import { adminEventRoutes } from "@/routes/admin/events";
 import { authRoutes } from "@/routes/auth";
+import { registrationRoutes } from "@/routes/registrations";
 import { categoryRoutes } from "@/routes/categories";
 import { eventRoutes } from "@/routes/events";
 import { userRoutes } from "@/routes/users";
@@ -33,6 +34,7 @@ app.route("/api/auth", authRoutes);
 app.route("/events", eventRoutes);
 app.route("/categories", categoryRoutes);
 app.route("/users", userRoutes);
+app.route("/", registrationRoutes);
 app.route("/admin/events", adminEventRoutes);
 
 app.use(
