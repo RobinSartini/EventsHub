@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.6.0
+  version: 1.7.0
 paths:
   /events:
     get:
@@ -84,6 +84,31 @@ paths:
             minimum: -180
             maximum: 180
           description: Longitude de l'utilisateur. Toujours avec `lat`.
+        - name: radius
+          in: query
+          schema:
+            type: number
+            minimum: 1
+            maximum: 100
+          description: >
+            Rayon en kilomètres autour de `lat`/`lng` (obligatoires). Garde les événements à `radius` km
+            ou moins ; les événements sans coordonnées sont exclus. Se combine avec les deux tris.
+        - name: accessible
+          in: query
+          schema:
+            type: boolean
+          description: "`true` : seulement les événements accessibles. `false` ou absent : pas de filtre."
+        - name: kidFriendly
+          in: query
+          schema:
+            type: boolean
+          description: "`true` : seulement les événements adaptés aux enfants. `false` ou absent : pas de filtre."
+        - name: maxPriceCents
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
           in: query
@@ -109,7 +134,8 @@ paths:
           description: >
             Paramètres invalides (page, pageSize, date malformée, from après to, `q`, `category` ou `city` de plus de
             100 caractères, `lat` sans `lng`
-            ou l'inverse, `sort=distance` sans position).
+            ou l'inverse, `sort=distance` ou `radius` sans position, `radius` hors de 1 à 100,
+            `accessible` ou `kidFriendly` autre que `true`/`false`, `maxPriceCents` négatif ou non entier).
           content:
             application/json:
               schema:
