@@ -174,7 +174,7 @@ describe("US-03 – Gérer les utilisateurs (admin) – GET /users", () => {
     renderAdminUsers();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
