@@ -33,9 +33,9 @@ app.use(
 app.route("/api/auth", authRoutes);
 app.route("/events", eventRoutes);
 app.route("/categories", categoryRoutes);
-app.route("/me/favorites", favoriteRoutes);
 app.route("/users", userRoutes);
 app.route("/admin/events", adminEventRoutes);
+app.route("/me/favorites", favoriteRoutes);
 
 app.use(
   "/trpc/*",
