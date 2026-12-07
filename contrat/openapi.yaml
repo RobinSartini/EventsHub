@@ -539,6 +539,12 @@ paths:
         absent, ou d'un événement supprimé, répond aussi 204.
       security:
         - cookieAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         "204":
           description: L'événement n'est plus dans les favoris.
