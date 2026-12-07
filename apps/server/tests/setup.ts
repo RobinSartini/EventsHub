@@ -19,7 +19,7 @@ vi.mock("@EventsHub/db", () => ({
     },
     category: { findUnique: vi.fn(), findMany: vi.fn() },
     user: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    favorite: { upsert: vi.fn() },
+    favorite: { upsert: vi.fn(), deleteMany: vi.fn() },
     session: { deleteMany: vi.fn() },
   },
 }));
