@@ -528,12 +528,6 @@ paths:
           description: Erreur interne du serveur.
 
   /me/favorites/{eventId}:
-    parameters:
-      - name: eventId
-        in: path
-        required: true
-        schema:
-          type: string
     post:
       summary: Ajouter un événement à mes favoris
       description: >
@@ -541,6 +535,12 @@ paths:
         déjà présent ne change rien et répond aussi 204.
       security:
         - cookieAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         "204":
           description: L'événement est dans les favoris.
@@ -565,6 +565,12 @@ paths:
         absent, ou d'un événement supprimé, répond aussi 204.
       security:
         - cookieAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         "204":
           description: L'événement n'est plus dans les favoris.
