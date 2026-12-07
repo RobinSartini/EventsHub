@@ -20,6 +20,8 @@ L'authentification passe par le cookie de session posé par Better Auth. Les rou
 | `GET`    | `/api/auth/jwks`          | public   | Clés publiques des access tokens   |
 | `GET`    | `/users`                  | admin    | Liste des utilisateurs             |
 | `PATCH`  | `/users/{id}`             | admin    | Modifier le rôle ou le statut      |
+| `PATCH`  | `/events/{id}`            | connecté | Modifier mon événement             |
+| `POST`   | `/events/{id}/cancel`     | connecté | Annuler mon événement              |
 | `GET`    | `/admin/events`           | admin    | Liste de tous les événements       |
 | `PATCH`  | `/admin/events/{id}`      | admin    | Modifier n'importe quel événement  |
 | `DELETE` | `/admin/events/{id}`      | admin    | Supprimer n'importe quel événement |
