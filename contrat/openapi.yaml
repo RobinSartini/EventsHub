@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.12.0
+  version: 1.13.0
 paths:
   /events:
     post:
@@ -749,6 +749,53 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: Erreur interne du serveur.
+
+  /geocode:
+    get:
+      summary: Chercher une adresse
+      description: >
+        Cherche une adresse dans OpenStreetMap (Nominatim) pour placer le lieu d'un événement.
+        Réservé aux utilisateurs connectés. Au plus 5 résultats, du plus pertinent au moins pertinent ;
+        tableau vide si rien ne correspond.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 200
+          description: Adresse ou lieu recherché, par exemple « Le Cargo, Valence ».
+      responses:
+        "200":
+          description: Adresses trouvées.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 5
+                items:
+                  $ref: "#/components/schemas/GeocodeResult"
+        "400":
+          description: "`q` absent, de moins de 3 ou de plus de 200 caractères."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: OpenStreetMap ne répond pas ou répond une erreur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /admin/events:
     get:
@@ -1563,6 +1610,27 @@ components:
         revokeOtherSessions:
           type: boolean
           default: false
+
+    GeocodeResult:
+      type: object
+      required: [label, latitude, longitude, city]
+      properties:
+        label:
+          type: string
+          example: "Le Cargo, Rue Mozart, Valence, Drôme, France"
+        latitude:
+          type: number
+          format: float
+          example: 44.9334
+        longitude:
+          type: number
+          format: float
+          example: 4.8924
+        city:
+          type: string
+          nullable: true
+          description: Ville, bourg ou village de l'adresse ; `null` si OpenStreetMap n'en donne pas.
+          example: Valence
 
     Error:
       type: object
