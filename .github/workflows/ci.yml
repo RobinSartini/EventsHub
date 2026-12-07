@@ -17,6 +17,7 @@ jobs:
       BETTER_AUTH_SECRET: ci-only-dummy-secret-at-least-32-chars
       BETTER_AUTH_URL: http://localhost:3000
       CORS_ORIGIN: http://localhost:3001
+      SMTP_URL: smtp://localhost:1025
 
     steps:
       - name: Checkout repository
