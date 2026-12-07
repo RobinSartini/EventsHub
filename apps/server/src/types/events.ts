@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const dateOrDateTime = z.iso.date().or(z.iso.datetime({ offset: true }));
 const isDateOnly = (value: string) => value.length === 10;
+const booleanFlag = z
+  .enum(["true", "false"])
+  .transform((value) => value === "true")
+  .optional();
 
 export const listEventsQuery = z
   .object({
@@ -22,6 +26,10 @@ export const listEventsQuery = z
     sort: z.enum(["date", "distance"]).default("date"),
     lat: z.coerce.number().min(-90).max(90).optional(),
     lng: z.coerce.number().min(-180).max(180).optional(),
+    radius: z.coerce.number().min(1).max(100).optional(),
+    accessible: booleanFlag,
+    kidFriendly: booleanFlag,
+    maxPriceCents: z.coerce.number().int().min(0).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(12),
   })
@@ -36,9 +44,26 @@ export const listEventsQuery = z
   .refine((query) => query.sort !== "distance" || query.lat !== undefined, {
     message: "sort=distance requires lat and lng",
     path: ["sort"],
+  })
+  .refine((query) => query.radius === undefined || query.lat !== undefined, {
+    message: "radius requires lat and lng",
+    path: ["radius"],
   });
 
 export type ListEventsQuery = z.infer<typeof listEventsQuery>;
+
+const longitude = z.number().min(-180).max(180);
+const latitude = z.number().min(-90).max(90);
+
+export const mapEventsQuery = z.object({
+  bbox: z
+    .string()
+    .transform((value) => value.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN)))
+    .pipe(z.tuple([longitude, latitude, longitude, latitude]))
+    .refine(([minLng, minLat, maxLng, maxLat]) => minLng <= maxLng && minLat <= maxLat, {
+      message: "bbox minimums must not exceed maximums",
+    }),
+});
 
 export type Event = {
   id: string;
