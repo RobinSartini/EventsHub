@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type ErrorDetails = Record<string, string[]>;
+import type { ErrorDetails } from "@/types/errors";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -24,6 +24,8 @@ export const unauthorized = () => new ApiError(401, "Unauthorized");
 export const forbidden = () => new ApiError(403, "Forbidden");
 
 export const notFound = (resource: string) => new ApiError(404, `${resource} not found`);
+
+export const conflict = (message: string) => new ApiError(409, message);
 
 export function validationError(message: string, error: z.ZodError) {
   const { formErrors, fieldErrors } = z.flattenError(error);

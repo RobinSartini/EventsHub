@@ -6,30 +6,27 @@ on:
   pull_request:
     branches: ["main", "staging", "dev"]
 
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+  DATABASE_URL: postgresql://postgres:password@localhost:5432/EventsHub
+  BETTER_AUTH_SECRET: ci-only-dummy-secret-at-least-32-chars
+  BETTER_AUTH_URL: http://localhost:3000
+  CORS_ORIGIN: http://localhost:3001
+  SMTP_URL: smtp://localhost:1025
+
 jobs:
-  ci:
-    name: Lint, Type Check & Build
+  lint:
+    name: lint
     runs-on: ubuntu-latest
-
-    env:
-      TRIVY_IMAGE: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
-      DATABASE_URL: postgresql://postgres:password@localhost:5432/EventsHub
-      BETTER_AUTH_SECRET: ci-only-dummy-secret-at-least-32-chars
-      BETTER_AUTH_URL: http://localhost:3000
-      CORS_ORIGIN: http://localhost:3001
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.17.0
+      - uses: voidzero-dev/setup-vp@v1.17.0
         with:
           node-version: "24"
           cache: true
 
-      - name: Install dependencies
-        run: vp install
+      - run: vp install
 
       - name: Audit dependencies
         run: |
@@ -42,21 +39,102 @@ jobs:
           --scanners secret,misconfig --severity HIGH,CRITICAL --exit-code 1
           --skip-dirs node_modules .
 
-      - name: Check
+      - name: Lint API contract
+        run: npx --yes @redocly/cli@2.84.0 lint contrat/openapi.yaml
+
+      - name: Lint and format (front and back)
         run: vp check
 
       - name: Type check
         run: vp run -r check-types
 
-      - name: Build
-        run: vp run -r build
+  test-back:
+    name: test-back
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Test
-        run: vp run -r test
+      - uses: voidzero-dev/setup-vp@v1.17.0
+        with:
+          node-version: "24"
+          cache: true
+
+      - run: vp install
+
+      - run: vp run --filter server test
+
+  test-front:
+    name: test-front
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: voidzero-dev/setup-vp@v1.17.0
+        with:
+          node-version: "24"
+          cache: true
+
+      - run: vp install
+
+      - run: vp run --filter web test
+
+  contract:
+    name: contract
+    needs: test-back
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: EventsHub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: voidzero-dev/setup-vp@v1.17.0
+        with:
+          node-version: "24"
+          cache: true
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: astral-sh/setup-uv@v6
+
+      - run: vp install
+
+      - name: Start the API and run Schemathesis against the contract
+        run: ./scripts/contract-test.sh
+
+  build:
+    name: build
+    needs: [test-front, contract]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: voidzero-dev/setup-vp@v1.17.0
+        with:
+          node-version: "24"
+          cache: true
+
+      - run: vp install
+
+      - run: vp run -r build
 
   images:
     name: Docker image (${{ matrix.app }})
-    needs: ci
+    needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -65,8 +143,6 @@ jobs:
     strategy:
       matrix:
         app: [server, web, fumadocs]
-    env:
-      TRIVY_IMAGE: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
 
     steps:
       - name: Checkout repository
@@ -77,6 +153,28 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.app }}"
           echo "tags=$image:${GITHUB_REF_NAME}-${GITHUB_SHA::7},$image:${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Pick the API URL for this branch
+        id: api
+        env:
+          URL_MAIN: ${{ vars.VITE_SERVER_URL_MAIN }}
+          URL_STAGING: ${{ vars.VITE_SERVER_URL_STAGING }}
+          URL_DEV: ${{ vars.VITE_SERVER_URL_DEV }}
+          URL_DEFAULT: ${{ vars.VITE_SERVER_URL }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main) url="$URL_MAIN" ;;
+            staging) url="$URL_STAGING" ;;
+            dev) url="$URL_DEV" ;;
+            *) url="" ;;
+          esac
+          if [ -z "$url" ] && [ "${{ matrix.app }}" = web ]; then
+            echo "::warning::No API URL variable for branch $GITHUB_REF_NAME, falling back to the default"
+          fi
+          url="${url:-${URL_DEFAULT:-http://localhost:3001}}"
+          url="${url%/}"
+          echo "API URL passed to the ${{ matrix.app }} image build: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -89,7 +187,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: scan:${{ matrix.app }}
-          build-args: VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'http://localhost:3001' }}
+          build-args: VITE_SERVER_URL=${{ steps.api.outputs.url }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
@@ -114,5 +212,6 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          build-args: VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'http://localhost:3001' }}
+          build-args: VITE_SERVER_URL=${{ steps.api.outputs.url }}
           cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}

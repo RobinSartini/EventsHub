@@ -28,8 +28,9 @@ apps/server/tests/
 ├── helpers.ts          # get, post, patch, del, signUp, signIn, setUserFields
 └── feature/
     ├── auth/           # un fichier par route : sign-up, sign-in, refresh…
-    ├── events/         # list, search, sort, show
+    ├── events/         # list, search, sort, filters, show
     ├── categories/
+    ├── cities/
     ├── users/
     └── admin-events/
 ```
@@ -46,10 +47,6 @@ Vitest avec jsdom et Testing Library (`apps/web/vitest.config.ts`).
 
 - `src/__tests__/` : un fichier par parcours ou user story (authentification, liste, recherche, filtres, administration). Les appels à l'API sont simulés.
 - À côté des composants (`src/components/**/*.test.tsx`) : le comportement de chaque composant du design system.
-
-## `packages/api`
-
-Pas de tests : les anciens tests tRPC en échec attendu (`it.fails`) ont été supprimés dans [#112](https://github.com/RobinSartini/EventsHub/pull/112), car ce qu'ils décrivaient est implémenté et testé dans `apps/server`.
 
 ## App iOS (`apps/native`)
 

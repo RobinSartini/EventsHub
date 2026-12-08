@@ -25,28 +25,6 @@ vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: vi.fn().mockReturnValue({ data: null, isPending: false }) },
 }));
 
-// --- tRPC mock ---
-vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    events: {
-      list: {
-        queryOptions: (params: { q?: string } = {}) => ({
-          queryKey: ["events", "list", params],
-          queryFn: () => {
-            const url = new URL("/events", "http://localhost");
-            if (params.q) url.searchParams.set("q", params.q);
-            return fetch(url.toString()).then(async (res) => {
-              if (!res.ok) throw new Error("Failed to fetch events");
-              return res.json();
-            });
-          },
-        }),
-      },
-    },
-  },
-  queryClient: null,
-}));
-
 // --- Fixtures ---
 const jazzEvents = [
   { id: "1", name: "Concert Jazz", organizerId: "o1", startDate: "2026-12-01T20:00:00Z" },
@@ -153,7 +131,7 @@ describe("US-05 – Rechercher un événement par mot-clé", () => {
     renderSearch();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
     expect(screen.queryByText(/aucun résultat/i)).not.toBeInTheDocument();
   });

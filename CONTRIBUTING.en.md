@@ -61,6 +61,7 @@ Server environment variables (`apps/server/.env.example`):
 | `DATABASE_URL`                           | PostgreSQL connection                |
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | Authentication (secret of 32+ chars) |
 | `CORS_ORIGIN`                            | Allowed front-end origin             |
+| `SMTP_URL` / `MAIL_FROM`                 | Outgoing email (Mailpit by default)  |
 
 These variables are validated with Zod in `packages/env`: declare any new variable there, and add it to `.env.example` **and** to the `env` section of `.github/workflows/ci.yml`. Never commit a `.env` file.
 
@@ -78,13 +79,31 @@ eventhub/
 │   ├── native/     # Mobile: SwiftUI (iOS)
 │   └── fumadocs/   # Documentation
 ├── packages/
-│   ├── api/        # tRPC routers
 │   ├── auth/       # Better Auth
 │   ├── db/         # Prisma schema and client (PostgreSQL)
 │   ├── env/        # Environment variable validation (Zod)
 │   └── config/     # Shared configuration
 └── scripts/
 ```
+
+### Server layout
+
+`apps/server/src` separates HTTP from logic, like Laravel's routes, controllers and services:
+
+| Location                   | Role                                                                                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes/<feature>.ts`      | Routes: method, path, middleware and controller action                                                                                                                                                                       |
+| `controllers/<feature>.ts` | Controllers, created with the factories from `lib/factory.ts`: read the request (`parseParams`, `parseQuery`, `parseBody` from `lib/request.ts`), call the service and pick the status code; no logic and no database call   |
+| `services/<feature>.ts`    | Services: business rules and Prisma calls; take plain values (ids, validated data), never the Hono context, and throw the errors from `errors/` (`notFound`, `badRequest`…); `services/selects.ts` holds the returned fields |
+| `types/`                   | Zod request schemas (params, query, body) and every type: no type is declared anywhere else                                                                                                                                  |
+| `lib/`                     | Typed Hono factories (`factory`, `sessionFactory`, `adminFactory`), request reading, and helpers with no database access (signed QR code, ticket PDF, attendees CSV, remaining seats, dates)                                 |
+| `mail/`                    | Sending emails (SMTP transport and registration confirmation email)                                                                                                                                                          |
+| `middleware/`              | Session and admin role                                                                                                                                                                                                       |
+| `errors/`                  | `ApiError` and global error handling                                                                                                                                                                                         |
+
+Authentication is the exception: `controllers/auth.ts` forwards to Better Auth, which acts as the service.
+
+Errors are handled in one place, `errors/error-handler.ts`, and always use the contract's `Error` shape: an `ApiError` with its status, a known Prisma error (missing record: 404, duplicate: 409), an unknown route (404), and anything else as a 500, logged on the server with no detail sent to the client.
 
 ## Git workflow
 
@@ -118,13 +137,14 @@ The scope is optional (`web`, `server`, `api`, `auth`, `db`, `native`, `docs`...
 
 ## API contract
 
-The API is built on **tRPC** and **Zod**: types and validation are shared between back end and front end.
+The API contract is [`contrat/openapi.yaml`](contrat/openapi.yaml) (OpenAPI 3.0), the source of truth between the back end, the web app and the mobile app. To read and change it, see [`docs/contrat.md`](docs/contrat.md).
 
-- Every procedure is added in `packages/api/src/routers/` and exposed through `appRouter`.
-- Every `input` is validated by a Zod schema; never trust client data.
-- Use `protectedProcedure` for anything that needs a session, `publicProcedure` otherwise.
-- The API contract (procedures, input and output Zod schemas, errors) must always match the code: update it **in the same PR** as the change, never afterwards.
-- Changing a procedure's input or output is a contract change: in the same PR, update the front end (`apps/web`), the mobile app (`apps/native`) if it consumes the endpoint, and the documentation (`apps/fumadocs`, the "User story → Screen → Endpoint" map in the README).
+- Every endpoint is first described in the contract, in a PR that only touches `contrat/openapi.yaml` (label `api-contract`), then implemented in a separate PR merged afterwards.
+- On the server, an endpoint follows the [server layout](#server-layout): route, controller, service.
+- Every input (path, query, body) is validated by a Zod schema from `apps/server/src/types/`; never trust client data.
+- Use `requireSession` for anything that needs a session, `requireAdmin` for administration.
+- The code must always match the contract: the CI `contract` job checks it on every PR.
+- Changing an endpoint's input or output is a contract change: update the front end (`apps/web`), the mobile app (`apps/native`) if it consumes the endpoint, and the documentation (`apps/fumadocs`, the "User story → Screen → Endpoint" map in the README).
 - An out-of-date contract is a valid reason to reject a PR in review.
 - A breaking change must be flagged in the PR description and in the commit (`!` or `BREAKING CHANGE:`).
 - Database schema changes go through `packages/db`; describe them in the PR.

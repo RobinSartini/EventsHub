@@ -11,7 +11,7 @@ extension Networking {
 
     @Test func fetchEventsHitsEventsPathAndDecodes() async throws {
         let api = URLSessionEventsAPI(client: makeStubClient(body: eventsJSON))
-        let events = try await api.fetchEvents()
+        let events = try await api.fetchEvents(EventsQuery())
         #expect(StubURLProtocol.lastRequest?.url?.path == "/events")
         #expect(StubURLProtocol.lastRequest?.httpMethod == "GET")
         #expect(events.map(\.id) == ["e1", "e2"])
@@ -19,16 +19,28 @@ extension Networking {
         #expect(events[0].status == .published)
     }
 
+    @Test func fetchEventsWithoutKeywordSendsNoQuery() async throws {
+        let api = URLSessionEventsAPI(client: makeStubClient(body: "[]"))
+        _ = try await api.fetchEvents(EventsQuery(q: "   "))
+        #expect(StubURLProtocol.lastRequest?.url?.absoluteString == "http://test.local/events")
+    }
+
+    @Test func fetchEventsSendsPercentEncodedKeyword() async throws {
+        let api = URLSessionEventsAPI(client: makeStubClient(body: "[]"))
+        _ = try await api.fetchEvents(EventsQuery(q: " soirée jazz "))
+        #expect(StubURLProtocol.lastRequest?.url?.absoluteString == "http://test.local/events?q=soir%C3%A9e%20jazz")
+    }
+
     @Test func fetchEventsForwardsClientOrigin() async throws {
         let api = URLSessionEventsAPI(client: makeStubClient(body: "[]", origin: "http://localhost:3000"))
-        _ = try await api.fetchEvents()
+        _ = try await api.fetchEvents(EventsQuery())
         #expect(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "Origin") == "http://localhost:3000")
     }
 
     @Test func serverErrorIsAPIErrorServer() async {
         let api = URLSessionEventsAPI(client: makeStubClient(status: 500))
         do {
-            _ = try await api.fetchEvents()
+            _ = try await api.fetchEvents(EventsQuery())
             Issue.record("Aucune erreur levée")
         } catch {
             #expect(error as? APIError == .server)
