@@ -5,8 +5,9 @@ import prisma from "@EventsHub/db";
 import type { AdminVariables } from "@/middleware/require-admin";
 
 import { updateEventBody } from "@/types/events";
-import { badRequest, validationError } from "@/errors";
+import { validationError } from "@/errors";
 import { eventSelect, findEventOr404 } from "@/routes/admin/events/event-select";
+import { checkEventUpdate } from "@/routes/events/check-update";
 
 export const updateAdminEvent: Handler<{ Variables: AdminVariables }, "/:id"> = async (c) => {
   const id = c.req.param("id");
@@ -15,22 +16,7 @@ export const updateAdminEvent: Handler<{ Variables: AdminVariables }, "/:id"> = 
     throw validationError("Invalid request body", parsed.error);
   }
   const data = parsed.data;
-  const existing = await findEventOr404(id);
-
-  const start = new Date(data.startDate ?? existing.startDate);
-  const end = data.endDate === undefined ? existing.endDate : data.endDate;
-  if (end && new Date(end) < start) {
-    throw badRequest("endDate must be after startDate");
-  }
-  if (data.categoryId) {
-    const category = await prisma.category.findUnique({
-      where: { id: data.categoryId },
-      select: { id: true },
-    });
-    if (!category) {
-      throw badRequest("Unknown category");
-    }
-  }
+  await checkEventUpdate(data, await findEventOr404(id));
 
   const event = await prisma.event.update({
     where: { id },
