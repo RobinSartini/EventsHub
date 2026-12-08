@@ -1,9 +1,9 @@
 import prisma from "@EventsHub/db";
 
-import type { ProfileUpdateBody } from "@/types/me";
+import type { NotificationPreferencesBody, ProfileUpdateBody } from "@/types/me";
 
 import { unauthorized } from "@/errors";
-import { profileSelect } from "@/services/selects";
+import { notificationPreferencesSelect, profileSelect } from "@/services/selects";
 
 export async function show(userId: string) {
   const now = new Date();
@@ -31,4 +31,26 @@ export async function show(userId: string) {
 export async function update(userId: string, data: ProfileUpdateBody) {
   await prisma.user.update({ where: { id: userId }, data, select: { id: true } });
   return show(userId);
+}
+
+export async function notificationPreferences(userId: string) {
+  const preferences = await prisma.user.findUnique({
+    where: { id: userId },
+    select: notificationPreferencesSelect,
+  });
+  if (!preferences) {
+    throw unauthorized();
+  }
+  return preferences;
+}
+
+export async function updateNotificationPreferences(
+  userId: string,
+  data: NotificationPreferencesBody,
+) {
+  return prisma.user.update({
+    where: { id: userId },
+    data,
+    select: notificationPreferencesSelect,
+  });
 }

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+const hasAField = (body: object) => Object.keys(body).length > 0;
+const atLeastOneField = { message: "Provide at least one field" };
+
 export const profileUpdateBody = z
   .object({
     name: z.string().trim().min(2).optional(),
@@ -12,6 +15,12 @@ export const profileUpdateBody = z
     publicProfile: z.boolean().optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: "Provide at least one field" });
+  .refine(hasAField, atLeastOneField);
+
+export const notificationPreferencesBody = z
+  .object({ reminderDayBefore: z.boolean().optional() })
+  .strict()
+  .refine(hasAField, atLeastOneField);
 
 export type ProfileUpdateBody = z.infer<typeof profileUpdateBody>;
+export type NotificationPreferencesBody = z.infer<typeof notificationPreferencesBody>;
