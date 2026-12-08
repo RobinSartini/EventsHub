@@ -9,6 +9,18 @@ struct EventFilters: Equatable, Sendable {
     var city: String?
 
     var isEmpty: Bool { self == EventFilters() }
+
+    /// Déplace la borne basse ; une borne haute dépassée la suit, pour ne jamais inverser la période.
+    mutating func moveFrom(to day: Date?) {
+        from = day
+        if let day, let to, day > to { self.to = day }
+    }
+
+    /// Déplace la borne haute ; une borne basse dépassée recule avec elle.
+    mutating func moveTo(to day: Date?) {
+        to = day
+        if let day, let from, day < from { self.from = day }
+    }
 }
 
 @MainActor
@@ -19,13 +31,22 @@ final class HomeViewModel {
     private(set) var error: String?
     /// Mot-clé de la recherche en cours, tel qu'envoyé au serveur ; vide = liste complète.
     private(set) var keyword = ""
-    private(set) var filters = EventFilters()
+    /// Au lancement : la journée locale en cours, un filtre comme un autre que l'utilisateur peut retirer.
+    private(set) var filters: EventFilters
+    /// Vrai tant que les dates sont celles du lancement, jamais modifiées ni retirées par l'utilisateur :
+    /// elles suivent alors le jour courant (passage de minuit, changement de fuseau).
+    private var followsToday = true
     /// Choix proposés par `GET /categories` et `GET /cities` ; vides tant qu'ils n'ont pas répondu.
     private(set) var categories: [EventCategory] = []
     private(set) var cities: [String] = []
 
     var emptyMessage: String {
-        switch (keyword.isEmpty, filters.isEmpty) {
+        // Aujourd'hui seul : la liste (et la recherche) reste limitée à la journée, le message le dit.
+        if dayLabels.isOnlyToday(filters) {
+            let nothing = keyword.isEmpty ? "Rien de prévu aujourd'hui" : "Aucun résultat pour « \(keyword) » aujourd'hui"
+            return "\(nothing). Change les dates dans les filtres."
+        }
+        return switch (keyword.isEmpty, filters.isEmpty) {
         case (true, true): "Aucun événement"
         case (false, true): "Aucun résultat pour « \(keyword) »"
         case (true, false): "Aucun événement ne correspond à ces filtres"
@@ -43,16 +64,28 @@ final class HomeViewModel {
     private var inFlightQuery: EventsQuery?
 
     private let calendar: Calendar
+    private let locale: Locale
+    private let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
+
+    /// Libellés de dates calculés pour l'instant présent : « aujourd'hui » suit l'horloge.
+    var dayLabels: HomeDayLabels { HomeDayLabels(now: now(), calendar: calendar, locale: locale) }
+    /// Titre de la liste d'événements, selon les dates filtrées.
+    var sectionTitle: String { dayLabels.sectionTitle(for: filters) }
 
     init(
         api: EventsAPI, debounce: Duration = .milliseconds(300), calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent, now: @escaping @Sendable () -> Date = { .now },
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.api = api
         self.debounce = debounce
         self.calendar = calendar
+        self.locale = locale
+        self.now = now
         self.sleep = sleep
+        let today = EventsQuery.startOfDay(now(), calendar: calendar)
+        filters = EventFilters(from: today, to: today)
     }
 
     /// Charge les choix de filtres. Un échec laisse les choix précédents et ne touche pas aux événements.
@@ -70,6 +103,7 @@ final class HomeViewModel {
         normalized.from = newFilters.from.map { EventsQuery.startOfDay($0, calendar: calendar) }
         normalized.to = newFilters.to.map { EventsQuery.startOfDay($0, calendar: calendar) }
         if let from = normalized.from, let to = normalized.to, from > to { normalized.to = from }
+        if normalized.from != filters.from || normalized.to != filters.to { followsToday = false }
         guard normalized != filters else { return }
         filters = normalized
         await load()
@@ -80,6 +114,23 @@ final class HomeViewModel {
         var updated = filters
         updated.category = filters.category?.id == category.id ? nil : category
         await apply(updated)
+    }
+
+    /// Ramène la journée par défaut sur aujourd'hui si le jour a changé depuis le dernier chargement.
+    @discardableResult
+    private func anchorDefaultDay() -> Bool {
+        guard followsToday else { return false }
+        let today = EventsQuery.startOfDay(now(), calendar: calendar)
+        guard filters.from != today || filters.to != today else { return false }
+        filters.from = today
+        filters.to = today
+        return true
+    }
+
+    /// Au retour au premier plan : recharge seulement si la journée par défaut n'est plus aujourd'hui.
+    func reloadIfDayChanged() async {
+        guard anchorDefaultDay() else { return }
+        await load()
     }
 
     func clearFilters() async {
@@ -97,6 +148,7 @@ final class HomeViewModel {
     /// Recherche par mot-clé côté serveur. La tâche appelante est annulée à chaque nouvelle frappe
     /// (`.task(id:)`) : l'attente, puis la requête en vol, s'arrêtent avec elle.
     func search(_ text: String) async {
+        anchorDefaultDay()
         let normalized = EventsQuery.normalizedKeyword(text)
         let isNewKeyword = normalized != keyword
         if query(keyword: normalized) == loadedQuery {
@@ -128,6 +180,7 @@ final class HomeViewModel {
     }
 
     func load() async {
+        anchorDefaultDay()
         generation += 1
         let current = generation
         isLoading = true

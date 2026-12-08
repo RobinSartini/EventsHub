@@ -13,7 +13,7 @@ struct ContentView: View {
             case .signedOut:
                 NavigationStack { LoginView() }
             case .signedIn:
-                HomeView(api: URLSessionEventsAPI())
+                NavigationStack { HomeView(api: URLSessionEventsAPI()) }
             }
         }
         .environment(auth)

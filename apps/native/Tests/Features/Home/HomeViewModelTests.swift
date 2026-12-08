@@ -8,6 +8,7 @@ private struct MockEventsAPI: EventsAPI {
     func fetchEvents(_ query: EventsQuery) async throws -> [Event] { events }
     func fetchCategories() async throws -> [EventCategory] { [] }
     func fetchCities() async throws -> [String] { [] }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 @MainActor
@@ -46,6 +47,7 @@ private final class ScriptedEventsAPI: EventsAPI, @unchecked Sendable {
 
     func fetchCategories() async throws -> [EventCategory] { [] }
     func fetchCities() async throws -> [String] { [] }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 private let nuitFluo = Event(
@@ -106,6 +108,16 @@ private actor Gate {
     }
 }
 
+/// Compte les appels reçus, à l'abri des accès concurrents.
+private actor Counter {
+    private var value = 0
+
+    func next() -> Int {
+        value += 1
+        return value
+    }
+}
+
 /// API espionne : note chaque requête reçue et répond via `respond`.
 private final class RecordingEventsAPI: EventsAPI, @unchecked Sendable {
     private let lock = NSLock()
@@ -132,6 +144,7 @@ private final class RecordingEventsAPI: EventsAPI, @unchecked Sendable {
 
     func fetchCategories() async throws -> [EventCategory] { try categories.get() }
     func fetchCities() async throws -> [String] { try cities.get() }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 private let afterwork = Event(
@@ -143,14 +156,14 @@ private let afterwork = Event(
 @Test func homeSearchShowsServerResultsForTrimmedKeyword() async {
     // Arrange : le serveur ne renvoie « Afterwork jeux » que pour le mot-clé « jeux »
     let api = RecordingEventsAPI { $0.q == "jeux" ? [afterwork] : [nuitFluo, afterwork] }
-    let viewModel = HomeViewModel(api: api, debounce: .zero)
+    let viewModel = todayViewModel(api)
     await viewModel.load()
 
     // Act
     await viewModel.search("  jeux ")
 
     // Assert
-    #expect(api.queries == [EventsQuery(q: ""), EventsQuery(q: "jeux")])
+    #expect(api.queries == [todayQuery(), todayQuery(q: "jeux")])
     #expect(viewModel.events == [afterwork])
     #expect(viewModel.keyword == "jeux")
     #expect(viewModel.error == nil)
@@ -161,22 +174,24 @@ private let afterwork = Event(
 @Test func homeSearchWithEmptyKeywordReloadsUnfilteredList() async {
     // Arrange
     let api = RecordingEventsAPI { $0.q == "jeux" ? [afterwork] : [nuitFluo, afterwork] }
-    let viewModel = HomeViewModel(api: api, debounce: .zero)
+    let viewModel = todayViewModel(api)
     await viewModel.search("jeux")
 
     // Act
     await viewModel.search("")
 
     // Assert
-    #expect(api.queries.last?.queryItems.isEmpty == true)
+    #expect(api.queries.last == todayQuery())
     #expect(viewModel.events == [nuitFluo, afterwork])
-    #expect(viewModel.emptyMessage == "Aucun événement")
+    #expect(viewModel.emptyMessage == "Rien de prévu aujourd'hui. Change les dates dans les filtres.")
 }
 
 @MainActor
 @Test func homeSearchWithoutResultNamesTheKeyword() async {
     // Arrange
     let viewModel = HomeViewModel(api: RecordingEventsAPI { _ in [] }, debounce: .zero)
+
+    await viewModel.clearFilters()
 
     // Act
     await viewModel.search("licorne")
@@ -193,7 +208,7 @@ private let afterwork = Event(
     let offline = URLError(.notConnectedToInternet)
     let scripted = ScriptedEventsAPI([.failure(offline), .success([afterwork])])
     let api = RecordingEventsAPI { try await scripted.fetchEvents($0) }
-    let viewModel = HomeViewModel(api: api, debounce: .zero)
+    let viewModel = todayViewModel(api)
 
     // Act
     await viewModel.search("jeux")
@@ -207,7 +222,7 @@ private let afterwork = Event(
     await viewModel.load()
 
     // Assert
-    #expect(api.queries == [EventsQuery(q: "jeux"), EventsQuery(q: "jeux")])
+    #expect(api.queries == [todayQuery(q: "jeux"), todayQuery(q: "jeux")])
     #expect(viewModel.error == nil)
     #expect(viewModel.events == [afterwork])
 }
@@ -331,28 +346,49 @@ private let afterwork = Event(
 @Test func homeFirstSearchLoadsAtOnceWithoutDebounce() async {
     // Arrange : un délai de 60 s bloquerait le test s'il s'appliquait au premier chargement
     let api = RecordingEventsAPI { _ in [nuitFluo] }
-    let viewModel = HomeViewModel(api: api, debounce: .seconds(60))
+    let viewModel = todayViewModel(api, debounce: .seconds(60))
 
     // Act
     await viewModel.search("")
 
     // Assert
-    #expect(api.queries == [EventsQuery(q: "")])
+    #expect(api.queries == [todayQuery()])
     #expect(viewModel.events == [nuitFluo])
+}
+
+@MainActor
+@Test func homeRerunningTheViewTaskWithAnUnchangedQuerySendsNoRequest() async {
+    // Arrange : la liste est chargée, un second appel réseau échouerait et la viderait
+    let calls = Counter()
+    let api = RecordingEventsAPI { _ in
+        if await calls.next() > 1 { throw URLError(.notConnectedToInternet) }
+        return [nuitFluo]
+    }
+    let viewModel = todayViewModel(api, debounce: .seconds(60))
+    await viewModel.search("")
+
+    // Act : retour depuis la fiche, la tâche de la vue repart avec la même saisie
+    await viewModel.search("")
+
+    // Assert : aucune requête, la liste reste en place
+    #expect(api.queries == [todayQuery()])
+    #expect(viewModel.events == [nuitFluo])
+    #expect(viewModel.error == nil)
+    #expect(viewModel.isLoading == false)
 }
 
 @MainActor
 @Test func homeRefreshKeepsTheKeyword() async {
     // Arrange
     let api = RecordingEventsAPI { _ in [afterwork] }
-    let viewModel = HomeViewModel(api: api, debounce: .zero)
+    let viewModel = todayViewModel(api)
     await viewModel.search("jeux")
 
     // Act : tirer pour rafraîchir
     await viewModel.load()
 
     // Assert
-    #expect(api.queries == [EventsQuery(q: "jeux"), EventsQuery(q: "jeux")])
+    #expect(api.queries == [todayQuery(q: "jeux"), todayQuery(q: "jeux")])
     #expect(viewModel.keyword == "jeux")
     #expect(viewModel.events == [afterwork])
 }
@@ -361,7 +397,7 @@ private let afterwork = Event(
 @Test func homeSearchIgnoresWhitespaceOnlyChanges() async {
     // Arrange
     let api = RecordingEventsAPI { _ in [afterwork] }
-    let viewModel = HomeViewModel(api: api, debounce: .zero)
+    let viewModel = todayViewModel(api)
     await viewModel.search("jeux")
 
     // Act : seules des espaces changent
@@ -369,7 +405,7 @@ private let afterwork = Event(
     await viewModel.search("  jeux")
 
     // Assert : aucune requête en double
-    #expect(api.queries == [EventsQuery(q: "jeux")])
+    #expect(api.queries == [todayQuery(q: "jeux")])
     #expect(viewModel.events == [afterwork])
     #expect(viewModel.isLoading == false)
 }
@@ -378,7 +414,7 @@ private let afterwork = Event(
 @Test func homeSearchBackToLoadedKeywordDoesNotRefetch() async {
     // Arrange : liste chargée, puis une frappe annulée pendant le délai
     let api = RecordingEventsAPI { _ in [nuitFluo] }
-    let viewModel = HomeViewModel(api: api, debounce: .milliseconds(50))
+    let viewModel = todayViewModel(api, debounce: .milliseconds(50))
     await viewModel.search("")
     let typing = Task { await viewModel.search("je") }
     await Task.yield()
@@ -389,7 +425,7 @@ private let afterwork = Event(
     await viewModel.search("")
 
     // Assert
-    #expect(api.queries == [EventsQuery(q: "")])
+    #expect(api.queries == [todayQuery()])
     #expect(viewModel.keyword == "")
     #expect(viewModel.events == [nuitFluo])
     #expect(viewModel.isLoading == false)
@@ -399,16 +435,16 @@ private let afterwork = Event(
 @Test func homeEmptyMessageNamesTheKeywordActuallySent() async {
     // Arrange : mot-clé plus long que la limite du contrat
     let api = RecordingEventsAPI { _ in [] }
-    let viewModel = HomeViewModel(api: api, debounce: .zero)
+    let viewModel = todayViewModel(api)
 
     // Act
     await viewModel.search(String(repeating: "a", count: 150))
 
     // Assert
     let sent = String(repeating: "a", count: 100)
-    #expect(api.queries.last?.queryItems == [URLQueryItem(name: "q", value: sent)])
+    #expect(itemsWithoutDates(api.queries.last) == [URLQueryItem(name: "q", value: sent)])
     #expect(viewModel.keyword == sent)
-    #expect(viewModel.emptyMessage == "Aucun résultat pour « \(sent) »")
+    #expect(viewModel.emptyMessage == "Aucun résultat pour « \(sent) » aujourd'hui. Change les dates dans les filtres.")
 }
 
 // MARK: - Filtres catégorie, dates et ville (US-06)
@@ -428,6 +464,11 @@ private func parisDate(_ day: Int, hour: Int = 0) -> Date {
 
 private func value(_ name: String, in query: EventsQuery?) -> String? {
     query?.queryItems.first { $0.name == name }?.value
+}
+
+/// Paramètres hors dates : la journée par défaut (aujourd'hui) est vérifiée à part.
+private func itemsWithoutDates(_ query: EventsQuery?) -> [URLQueryItem]? {
+    query?.queryItems.filter { $0.name != "from" && $0.name != "to" }
 }
 
 @MainActor
@@ -475,6 +516,7 @@ private func value(_ name: String, in query: EventsQuery?) -> String? {
             if isOffline { throw APIError.network }
             return ["Lyon"]
         }
+        func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
     }
     let api = Flaky()
     let viewModel = HomeViewModel(api: api)
@@ -500,7 +542,7 @@ private func value(_ name: String, in query: EventsQuery?) -> String? {
     await viewModel.toggleCategory(musique)
 
     // Assert
-    #expect(api.queries.last?.queryItems == [URLQueryItem(name: "category", value: "musique")])
+    #expect(itemsWithoutDates(api.queries.last) == [URLQueryItem(name: "category", value: "musique")])
     #expect(viewModel.filters.category == musique)
     #expect(viewModel.events == [nuitFluo])
 
@@ -516,8 +558,8 @@ private func value(_ name: String, in query: EventsQuery?) -> String? {
 
     // Assert
     #expect(api.queries.count == 4)
-    #expect(api.queries.last?.queryItems.isEmpty == true)
-    #expect(viewModel.filters.isEmpty)
+    #expect(itemsWithoutDates(api.queries.last)?.isEmpty == true)
+    #expect(viewModel.filters.category == nil)
     #expect(viewModel.events == [nuitFluo, afterwork])
 }
 
@@ -698,7 +740,7 @@ private func gatedSleep(entered: Gate, release: Gate) -> @Sendable (Duration) as
 
     // Assert : la frappe ne relance pas la même requête
     #expect(api.queries.count == 2)
-    #expect(api.queries.last?.queryItems == [
+    #expect(itemsWithoutDates(api.queries.last) == [
         URLQueryItem(name: "q", value: "jeux"), URLQueryItem(name: "category", value: "musique"),
     ])
     #expect(viewModel.events == [afterwork])
@@ -712,7 +754,9 @@ private func gatedSleep(entered: Gate, release: Gate) -> @Sendable (Duration) as
     let release = Gate()
     let scripted = ScriptedEventsAPI([.success([nuitFluo]), .failure(URLError(.cancelled)), .success([afterwork])])
     let api = RecordingEventsAPI { try await scripted.fetchEvents($0) }
-    let viewModel = HomeViewModel(api: api, sleep: gatedSleep(entered: entered, release: release))
+    let viewModel = HomeViewModel(
+        api: api, calendar: tokyo, now: { mondayEvening }, sleep: gatedSleep(entered: entered, release: release)
+    )
     await viewModel.search("")
     let typing = Task { await viewModel.search("jeux") }
     await entered.wait()
@@ -723,8 +767,325 @@ private func gatedSleep(entered: Gate, release: Gate) -> @Sendable (Duration) as
     await typing.value
 
     // Assert : la recherche est quand même envoyée, la liste correspond au mot-clé affiché
-    #expect(api.queries.map(\.q) == ["", "jeux", "jeux"])
+    #expect(api.queries == [todayQuery(), todayQuery(q: "jeux"), todayQuery(q: "jeux")])
     #expect(viewModel.keyword == "jeux")
     #expect(viewModel.events == [afterwork])
     #expect(viewModel.isLoading == false)
+}
+
+// MARK: - Journée par défaut (#209)
+
+private let french = Locale(identifier: "fr_FR")
+
+private func calendar(_ timeZone: String) -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: timeZone)!
+    return calendar
+}
+
+/// Horloge des tests : Tokyo en 2031, loin de la date et du fuseau de la machine.
+private let tokyo = calendar("Asia/Tokyo")
+
+private func december(_ day: Int, hour: Int = 0, minute: Int = 0, year: Int = 2031) -> Date {
+    tokyo.date(from: DateComponents(year: year, month: 12, day: day, hour: hour, minute: minute))!
+}
+
+/// Lundi 8 décembre 2031 à 18 h 30, heure de Tokyo.
+private let mondayEvening = december(8, hour: 18, minute: 30)
+
+/// Requête de la journée par défaut pour `mondayEvening` : le 8 décembre 2031 entier, à Tokyo.
+private func todayQuery(q: String = "", day: Int = 8) -> EventsQuery {
+    EventsQuery(
+        q: q, from: december(day), to: EventsQuery.endOfDay(december(day), calendar: tokyo), timeZone: tokyo.timeZone
+    )
+}
+
+@MainActor
+private func todayViewModel(_ api: EventsAPI, debounce: Duration = .zero) -> HomeViewModel {
+    HomeViewModel(api: api, debounce: debounce, calendar: tokyo, locale: french, now: { mondayEvening })
+}
+
+/// Horloge réglable, lue par le modèle à chaque chargement.
+private final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Date
+
+    init(_ now: Date) { current = now }
+
+    var now: Date {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+}
+
+@MainActor
+@Test(arguments: [
+    ("Europe/Paris", "2031-12-08T00:00:00.000+01:00", "2031-12-08T23:59:59.999+01:00"),
+    // 23 h 59 à Los Angeles : déjà le 9 en UTC, la journée locale reste le 8.
+    ("America/Los_Angeles", "2031-12-08T00:00:00.000-08:00", "2031-12-08T23:59:59.999-08:00"),
+    ("Pacific/Auckland", "2031-12-08T00:00:00.000+13:00", "2031-12-08T23:59:59.999+13:00"),
+])
+func homeFirstLoadAsksForTheLocalDay(timeZone: String, from: String, to: String) async {
+    // Arrange : une demi-minute avant minuit, heure locale
+    let local = calendar(timeZone)
+    let beforeMidnight = local.date(from: DateComponents(year: 2031, month: 12, day: 8, hour: 23, minute: 59, second: 30))!
+    let api = RecordingEventsAPI { _ in [nuitFluo] }
+    let viewModel = HomeViewModel(api: api, calendar: local, now: { beforeMidnight })
+
+    // Act : premier chargement de l'écran
+    await viewModel.search("")
+
+    // Assert
+    #expect(api.queries.map(\.queryItems) == [[URLQueryItem(name: "from", value: from), URLQueryItem(name: "to", value: to)]])
+    #expect(viewModel.filters == EventFilters(from: local.startOfDay(for: beforeMidnight), to: local.startOfDay(for: beforeMidnight)))
+    #expect(viewModel.events == [nuitFluo])
+}
+
+@MainActor
+@Test func homeRefreshKeepsTheDefaultDay() async {
+    // Arrange
+    let api = RecordingEventsAPI { _ in [nuitFluo] }
+    let viewModel = todayViewModel(api)
+    await viewModel.search("")
+
+    // Act : tirer pour rafraîchir
+    await viewModel.load()
+
+    // Assert
+    #expect(api.queries == [todayQuery(), todayQuery()])
+    #expect(value("from", in: api.queries.last) == "2031-12-08T00:00:00.000+09:00")
+    #expect(value("to", in: api.queries.last) == "2031-12-08T23:59:59.999+09:00")
+}
+
+@MainActor
+@Test func homeDefaultDayIsOneChipWhoseRemovalClearsBothBounds() async throws {
+    // Arrange
+    let api = RecordingEventsAPI { _ in [nuitFluo] }
+    let viewModel = todayViewModel(api)
+    await viewModel.search("")
+
+    // Act
+    let chips = viewModel.dayLabels.chips(for: viewModel.filters)
+
+    // Assert : une seule pastille pour la journée
+    #expect(chips.map(\.id) == ["day"])
+    #expect(chips.map(\.label) == ["Aujourd'hui"])
+
+    // Act : toucher la pastille
+    await viewModel.apply(try #require(chips.first).remaining)
+
+    // Assert : plus aucune borne
+    #expect(viewModel.filters.isEmpty)
+    #expect(api.queries.count == 2)
+    #expect(api.queries.last?.queryItems.isEmpty == true)
+}
+
+@MainActor
+@Test func homeClearFiltersRemovesTheDefaultDayUntilRelaunch() async {
+    // Arrange
+    let api = RecordingEventsAPI { _ in [] }
+    let viewModel = todayViewModel(api)
+    await viewModel.search("")
+
+    // Act : « Tout effacer »
+    await viewModel.clearFilters()
+
+    // Assert : tous les événements à venir
+    #expect(viewModel.filters.isEmpty)
+    #expect(api.queries.last?.queryItems.isEmpty == true)
+    #expect(viewModel.sectionTitle == "À venir")
+    #expect(viewModel.emptyMessage == "Aucun événement")
+
+    // Act : relance de l'app
+    let relaunched = todayViewModel(api)
+
+    // Assert
+    #expect(relaunched.filters == EventFilters(from: december(8), to: december(8)))
+}
+
+@MainActor
+@Test func homeSectionTitleFollowsTheDates() async {
+    // Arrange
+    let viewModel = todayViewModel(RecordingEventsAPI { _ in [] })
+
+    // Assert : journée par défaut
+    #expect(viewModel.sectionTitle == "Ce soir")
+
+    // Act + Assert : une autre journée
+    await viewModel.apply(EventFilters(from: december(10), to: december(10, hour: 21)))
+    #expect(viewModel.sectionTitle == "Mercredi 10 décembre")
+
+    // Act + Assert : une période
+    await viewModel.apply(EventFilters(from: december(8), to: december(20)))
+    #expect(viewModel.sectionTitle == "Du 8 au 20 déc.")
+
+    // Act + Assert : aucun filtre de date
+    await viewModel.apply(EventFilters(category: musique))
+    #expect(viewModel.sectionTitle == "À venir")
+}
+
+@MainActor
+@Test func homeEmptyMessageForTheDefaultDayPointsToTheFilters() async {
+    // Arrange
+    let viewModel = todayViewModel(RecordingEventsAPI { _ in [] })
+
+    // Act
+    await viewModel.search("")
+
+    // Assert
+    #expect(viewModel.events.isEmpty)
+    #expect(viewModel.emptyMessage == "Rien de prévu aujourd'hui. Change les dates dans les filtres.")
+
+    // Act : un mot-clé garde son message
+    await viewModel.search("licorne")
+
+    // Assert : la recherche reste limitée à aujourd'hui, le message le dit
+    #expect(viewModel.emptyMessage == "Aucun résultat pour « licorne » aujourd'hui. Change les dates dans les filtres.")
+
+    // Act : avec un autre filtre, le message renvoie aux filtres
+    await viewModel.toggleCategory(musique)
+
+    // Assert
+    #expect(viewModel.emptyMessage == "Aucun résultat pour « licorne » avec ces filtres")
+
+    // Act : une autre journée n'est plus « aujourd'hui »
+    await viewModel.toggleCategory(musique)
+    await viewModel.search("")
+    await viewModel.apply(EventFilters(from: december(10), to: december(10)))
+
+    // Assert
+    #expect(viewModel.emptyMessage == "Aucun événement ne correspond à ces filtres")
+}
+
+@MainActor
+@Test func homeFailedFirstLoadThenRetryKeepsTheDefaultDay() async {
+    // Arrange : le premier chargement échoue
+    let scripted = ScriptedEventsAPI([.failure(URLError(.notConnectedToInternet)), .success([nuitFluo])])
+    let api = RecordingEventsAPI { try await scripted.fetchEvents($0) }
+    let viewModel = todayViewModel(api)
+    await viewModel.search("")
+    #expect(viewModel.error != nil)
+
+    // Act : « Réessayer »
+    await viewModel.load()
+
+    // Assert : les bornes de la journée sont renvoyées
+    #expect(api.queries == [todayQuery(), todayQuery()])
+    #expect(viewModel.events == [nuitFluo])
+    #expect(viewModel.error == nil)
+}
+
+@MainActor
+@Test func homeReloadAfterMidnightMovesTheUntouchedDefaultDay() async {
+    // Arrange : chargé le 8 un peu avant minuit, catégorie choisie (les dates restent celles par défaut)
+    let clock = TestClock(december(8, hour: 23, minute: 50))
+    let api = RecordingEventsAPI { _ in [nuitFluo] }
+    let viewModel = HomeViewModel(api: api, debounce: .zero, calendar: tokyo, locale: french, now: { clock.now })
+    await viewModel.search("")
+    await viewModel.toggleCategory(musique)
+    await viewModel.toggleCategory(musique)
+
+    // Act : tirer pour rafraîchir après minuit
+    clock.now = december(9, hour: 0, minute: 10)
+    await viewModel.load()
+
+    // Assert : la journée demandée est le 9
+    #expect(api.queries.last == todayQuery(day: 9))
+    #expect(viewModel.filters == EventFilters(from: december(9), to: december(9)))
+    #expect(viewModel.sectionTitle == "Ce soir")
+    #expect(viewModel.dayLabels.chips(for: viewModel.filters).map(\.label) == ["Aujourd'hui"])
+}
+
+@MainActor
+@Test func homeBecomingActiveReloadsOnlyWhenTheDayChanged() async {
+    // Arrange
+    let clock = TestClock(december(8, hour: 18))
+    let api = RecordingEventsAPI { _ in [nuitFluo] }
+    let viewModel = HomeViewModel(api: api, debounce: .zero, calendar: tokyo, locale: french, now: { clock.now })
+    await viewModel.search("jeux")
+
+    // Act : retour au premier plan le même jour
+    clock.now = december(8, hour: 22)
+    await viewModel.reloadIfDayChanged()
+
+    // Assert : aucune requête de plus
+    #expect(api.queries == [todayQuery(q: "jeux")])
+
+    // Act : retour au premier plan le lendemain
+    clock.now = december(9, hour: 7)
+    await viewModel.reloadIfDayChanged()
+
+    // Assert : une requête pour la nouvelle journée, mot-clé gardé
+    #expect(api.queries == [todayQuery(q: "jeux"), todayQuery(q: "jeux", day: 9)])
+    #expect(viewModel.filters == EventFilters(from: december(9), to: december(9)))
+}
+
+@MainActor
+@Test func homeDatesChosenByTheUserNeverFollowTheClock() async {
+    // Arrange : l'utilisateur choisit le 10, puis revient sur le 8 (aujourd'hui)
+    let clock = TestClock(december(8, hour: 18))
+    let api = RecordingEventsAPI { _ in [] }
+    let viewModel = HomeViewModel(api: api, debounce: .zero, calendar: tokyo, locale: french, now: { clock.now })
+    await viewModel.apply(EventFilters(from: december(10), to: december(10)))
+    await viewModel.apply(EventFilters(from: december(8), to: december(8)))
+
+    // Act : le lendemain
+    clock.now = december(9, hour: 7)
+    await viewModel.reloadIfDayChanged()
+    await viewModel.load()
+
+    // Assert : la journée choisie reste le 8
+    #expect(api.queries.count == 3)
+    #expect(api.queries.last == todayQuery())
+    #expect(viewModel.sectionTitle == "Lundi 8 décembre")
+}
+
+@MainActor
+@Test func homeRemovedDatesNeverComeBackWithTheClock() async {
+    // Arrange : « Tout effacer »
+    let clock = TestClock(december(8, hour: 18))
+    let api = RecordingEventsAPI { _ in [] }
+    let viewModel = HomeViewModel(api: api, debounce: .zero, calendar: tokyo, locale: french, now: { clock.now })
+    await viewModel.clearFilters()
+
+    // Act : le lendemain
+    clock.now = december(9, hour: 7)
+    await viewModel.reloadIfDayChanged()
+    await viewModel.load()
+
+    // Assert : toujours aucun filtre de date
+    #expect(api.queries.map(\.queryItems) == [[], []])
+    #expect(viewModel.filters.isEmpty)
+}
+
+// MARK: - Bornes de dates de la feuille de filtres
+
+@Test func movingFromPastToPushesToAlong() {
+    var filters = EventFilters(from: december(8), to: december(8), city: "Lyon")
+
+    filters.moveFrom(to: december(12))
+
+    #expect(filters == EventFilters(from: december(12), to: december(12), city: "Lyon"))
+}
+
+@Test func movingToBeforeFromPullsFromBack() {
+    var filters = EventFilters(from: december(8), to: december(8))
+
+    filters.moveTo(to: december(5))
+
+    #expect(filters == EventFilters(from: december(5), to: december(5)))
+}
+
+@Test func movingABoundInsideTheRangeLeavesTheOtherAlone() {
+    var filters = EventFilters(from: december(8), to: december(20))
+
+    filters.moveFrom(to: december(10))
+    filters.moveTo(to: december(15))
+    #expect(filters == EventFilters(from: december(10), to: december(15)))
+
+    filters.moveFrom(to: nil)
+    #expect(filters == EventFilters(to: december(15)))
+    filters.moveTo(to: nil)
+    filters.moveFrom(to: december(25))
+    #expect(filters == EventFilters(from: december(25)))
 }

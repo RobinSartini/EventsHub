@@ -109,12 +109,6 @@ git clone https://github.com/RobinSartini/EventsHub.git && cd EventsHub && bun i
 - Pour la carte du front : un token public Mapbox (`pk.`), gratuit sur [mapbox.com](https://account.mapbox.com/access-tokens/), à mettre dans `VITE_MAPBOX_TOKEN` de `apps/web/.env`. Sans token, la carte affiche un message et le reste du site fonctionne
 - Pour l'app mobile uniquement : macOS, Xcode et [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
-Sous Windows, désactivez la conversion des fins de ligne pour ce dépôt **avant** de travailler dessus, sinon le hook de pre-commit refuse des fichiers que vous n'avez pas modifiés :
-
-```bash
-git config core.autocrlf false
-```
-
 #### 1. Installer
 
 ```bash
@@ -190,7 +184,7 @@ Le web est alors sur http://localhost:3000 et l'API sur http://localhost:3001. `
 
 Après un changement de schéma (le vôtre ou celui d'un `git pull`), relancez simplement `bun dev`.
 
-Le projet n'a pas encore de migrations : `db push` aligne directement la base sur le schéma, sans historique. C'est adapté au développement local, pas à une base de production. Un changement destructif (colonne supprimée, type modifié) est refusé par `db push` pour éviter de perdre des données : lisez le message, puis relancez `bun db:push --accept-data-loss` si la perte est voulue, ou `bun run docker:reset` pour repartir d'une base vide.
+Le projet n'a pas encore de migrations : `db push` aligne directement la base sur le schéma, sans historique. C'est adapté au développement local, pas à une base de production. L'ajout d'une contrainte d'unicité est appliqué tout seul : il ne supprime rien, et échoue simplement si la base contient des doublons. Un changement destructif (colonne supprimée, type modifié) est en revanche refusé pour éviter de perdre des données : lisez le message, puis relancez `bun db:push --accept-data-loss` si la perte est voulue, ou `bun run docker:reset` pour repartir d'une base vide.
 
 L'utilisateur PostgreSQL local (`POSTGRES_USER`) est le super-utilisateur créé par l'image Docker : il a tous les droits nécessaires au schéma, au seed et aux migrations.
 
