@@ -67,3 +67,9 @@ export const attendeeSelect = {
   scannedAt: true,
   user: { select: { id: true, name: true, email: true } },
 } as const;
+
+export const reminderSelect = {
+  id: true,
+  user: { select: { name: true, email: true } },
+  event: { select: { name: true, startDate: true, location: true, city: true } },
+} as const;

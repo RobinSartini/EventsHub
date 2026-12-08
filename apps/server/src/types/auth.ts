@@ -5,7 +5,7 @@ import type { User } from "@/types/users";
 import { z } from "zod";
 
 export const signUpBody = z.object({
-  name: z.string().trim().min(2),
+  name: z.string().trim().min(2).max(100),
   email: z.email(),
   password: z.string().min(8).max(128),
 });

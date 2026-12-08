@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import type { EventCardEvent } from "@/lib/card-event";
 import { formatEventDate } from "@/lib/format-date";
 import { formatDistance } from "@/lib/format-distance";
 import { formatPrice } from "@/lib/format-price";
@@ -7,18 +8,9 @@ import { cn } from "@/lib/utils";
 
 import { FavoriteButton } from "./favorite-button";
 
-type EventCardEvent = {
-  id: string;
-  name: string;
-  startDate: string;
-  location?: string;
-  status?: "published" | "cancelled";
-  priceCents?: number;
-  distanceKm?: number;
-};
-
 type EventCardProps = {
   event: EventCardEvent;
+  variant?: keyof typeof VARIANTS;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   className?: string;
@@ -52,6 +44,15 @@ const blob =
   "ease-signature absolute rounded-[42%_58%_63%_37%/41%_44%_56%_59%] transition-[border-radius,scale] duration-700 group-hover/card:scale-105 group-hover/card:rounded-[63%_37%_38%_62%/55%_61%_39%_45%] group-has-[a:focus-visible]/card:scale-105";
 const meta = "text-muted-foreground text-sm";
 
+const VARIANTS = {
+  plain: { card: "", media: "", body: "" },
+  framed: {
+    card: "bg-card shadow-float overflow-hidden",
+    media: "max-h-[min(15rem,28svh)]",
+    body: "px-4 pb-4",
+  },
+};
+
 function Price({ priceCents }: Readonly<{ priceCents: number }>) {
   return (
     <p className="text-sm">
@@ -61,7 +62,13 @@ function Price({ priceCents }: Readonly<{ priceCents: number }>) {
   );
 }
 
-function EventCard({ event, isFavorite, onToggleFavorite, className }: Readonly<EventCardProps>) {
+function EventCard({
+  event,
+  variant = "plain",
+  isFavorite,
+  onToggleFavorite,
+  className,
+}: Readonly<EventCardProps>) {
   const { theme, layout } = mediaLook(event.id);
   const distance = event.distanceKm === undefined ? undefined : formatDistance(event.distanceKm);
   const place = [event.location, distance].filter(Boolean).join(" - ");
@@ -71,10 +78,13 @@ function EventCard({ event, isFavorite, onToggleFavorite, className }: Readonly<
       data-slot="event-card"
       className={cn(
         "has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-background group/card relative flex flex-col gap-3 rounded-card has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-offset-4",
+        VARIANTS[variant].card,
         className,
       )}
     >
-      <div className={cn("clip-media relative aspect-[20/19]", theme.media)}>
+      <div
+        className={cn("clip-media relative aspect-[20/19]", theme.media, VARIANTS[variant].media)}
+      >
         <div aria-hidden="true" className={cn(blob, theme.first, layout.first)} />
         <div aria-hidden="true" className={cn(blob, theme.second, layout.second)} />
         {event.status === "cancelled" ? (
@@ -91,7 +101,7 @@ function EventCard({ event, isFavorite, onToggleFavorite, className }: Readonly<
           />
         ) : null}
       </div>
-      <div className="flex flex-col gap-0.5">
+      <div className={cn("flex flex-col gap-0.5", VARIANTS[variant].body)}>
         <h3 className="group-hover/card:text-primary group-has-[a:focus-visible]/card:text-primary text-base leading-snug font-bold transition-colors">
           <Link
             to={`/events/${encodeURIComponent(event.id)}`}
