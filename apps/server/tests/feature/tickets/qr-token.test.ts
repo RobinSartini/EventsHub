@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { isValidQrToken, qrToken } from "@/routes/tickets/qr-token";
+import { isValidQrToken, qrToken } from "@/lib/qr-token";
 
 describe("qrToken", () => {
   test("the QR code carries the ticket id and a signature only the server can produce", () => {

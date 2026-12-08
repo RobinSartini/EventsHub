@@ -1,3 +1,4 @@
+import type prisma from "@EventsHub/db";
 import { z } from "zod";
 
 const MAX_CAPACITY = 100_000;
@@ -190,3 +191,13 @@ export type AdminEvent = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type MapEventsQuery = z.infer<typeof mapEventsQuery>;
+export type EventFilters = Partial<ListEventsQuery>;
+export type CreateEventBody = z.infer<typeof createEventBody>;
+export type EventWhere = NonNullable<
+  NonNullable<Parameters<typeof prisma.event.findMany>[0]>["where"]
+>;
+export type Position = { lat: number; lng: number };
+export type OrganizerEventBody = z.infer<typeof organizerEventBody>;
+export type EventDates = { startDate: Date; endDate: Date | null };

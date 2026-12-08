@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Event } from "@/types/events";
 
-import { eventSelect } from "@/routes/events/event-select";
+import { eventSelect } from "@/services/selects";
 import { get, json } from "@tests/helpers";
 
 const findUnique = vi.mocked(prisma.event.findUnique);

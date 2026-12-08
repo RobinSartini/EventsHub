@@ -85,6 +85,25 @@ eventhub/
 └── scripts/
 ```
 
+### Organisation du serveur
+
+`apps/server/src` sépare le HTTP de la logique, comme les routes, controllers et services de Laravel :
+
+| Emplacement                | Rôle                                                                                                                                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes/<feature>.ts`      | Routes : méthode, chemin, middlewares et action du controller                                                                                                                                                                                   |
+| `controllers/<feature>.ts` | Controllers, créés avec les fabriques de `lib/factory.ts` : lisent la requête (`parseParams`, `parseQuery`, `parseBody` de `lib/request.ts`), appellent le service et choisissent le code de retour ; ni logique ni appel à la base             |
+| `services/<feature>.ts`    | Services : règles métier et appels Prisma ; reçoivent des valeurs simples (ids, données validées), jamais le contexte Hono, et lèvent les erreurs de `errors/` (`notFound`, `badRequest`…) ; `services/selects.ts` regroupe les champs renvoyés |
+| `types/`                   | Schémas Zod des requêtes (paramètres, query, body) et tous les types : aucun type n'est déclaré ailleurs                                                                                                                                        |
+| `lib/`                     | Fabriques Hono typées (`factory`, `sessionFactory`, `adminFactory`), lecture de la requête, et utilitaires sans base de données (QR code signé, PDF du billet, CSV des inscrits, places restantes, dates)                                       |
+| `mail/`                    | Envoi des emails (transport SMTP et email de confirmation d'inscription)                                                                                                                                                                        |
+| `middleware/`              | Session et rôle admin                                                                                                                                                                                                                           |
+| `errors/`                  | `ApiError` et gestion globale des erreurs                                                                                                                                                                                                       |
+
+L'authentification fait exception : `controllers/auth.ts` relaie Better Auth, qui joue le rôle de service.
+
+Les erreurs sont gérées à un seul endroit, `errors/error-handler.ts`, et renvoient toujours le format `Error` du contrat : une `ApiError` avec son code, une erreur Prisma connue (enregistrement absent : 404, doublon : 409), une route inconnue (404), et tout le reste en 500, journalisé côté serveur sans détail renvoyé au client.
+
 ## Workflow Git
 
 1. Créez une branche depuis `dev` à jour.

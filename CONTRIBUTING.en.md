@@ -87,6 +87,25 @@ eventhub/
 └── scripts/
 ```
 
+### Server layout
+
+`apps/server/src` separates HTTP from logic, like Laravel's routes, controllers and services:
+
+| Location                   | Role                                                                                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes/<feature>.ts`      | Routes: method, path, middleware and controller action                                                                                                                                                                       |
+| `controllers/<feature>.ts` | Controllers, created with the factories from `lib/factory.ts`: read the request (`parseParams`, `parseQuery`, `parseBody` from `lib/request.ts`), call the service and pick the status code; no logic and no database call   |
+| `services/<feature>.ts`    | Services: business rules and Prisma calls; take plain values (ids, validated data), never the Hono context, and throw the errors from `errors/` (`notFound`, `badRequest`…); `services/selects.ts` holds the returned fields |
+| `types/`                   | Zod request schemas (params, query, body) and every type: no type is declared anywhere else                                                                                                                                  |
+| `lib/`                     | Typed Hono factories (`factory`, `sessionFactory`, `adminFactory`), request reading, and helpers with no database access (signed QR code, ticket PDF, attendees CSV, remaining seats, dates)                                 |
+| `mail/`                    | Sending emails (SMTP transport and registration confirmation email)                                                                                                                                                          |
+| `middleware/`              | Session and admin role                                                                                                                                                                                                       |
+| `errors/`                  | `ApiError` and global error handling                                                                                                                                                                                         |
+
+Authentication is the exception: `controllers/auth.ts` forwards to Better Auth, which acts as the service.
+
+Errors are handled in one place, `errors/error-handler.ts`, and always use the contract's `Error` shape: an `ApiError` with its status, a known Prisma error (missing record: 404, duplicate: 409), an unknown route (404), and anything else as a 500, logged on the server with no detail sent to the client.
+
 ## Git workflow
 
 1. Create a branch from an up-to-date `master`.
