@@ -19,6 +19,7 @@ sur le web comme sur iOS, autour d'une API dont **chaque réponse est vérifiée
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-38B2AC?logo=tailwindcss&logoColor=white)
+![Mapbox](https://img.shields.io/badge/Mapbox-000000?logo=mapbox&logoColor=white)
 ![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-7EBC6F?logo=openstreetmap&logoColor=white)
 
 [**Démarrer**](#-démarrer-en-2-minutes) · [**Fonctionnalités**](#-fonctionnalités) · [**Architecture**](#️-architecture) · [**CI/CD**](#-une-pipeline-qui-protège-le-contrat) · [**User stories**](#-user-stories) · [**Documentation**](#-documentation)
@@ -38,7 +39,7 @@ sur le web comme sur iOS, autour d'une API dont **chaque réponse est vérifiée
 - Recherche par mot-clé (titre, description, lieu, ville, catégorie)
 - Filtres par catégorie, dates, ville et prix maximum
 - Événements autour de soi, triés par distance, avec rayon réglable
-- Vue carte (OpenStreetMap)
+- Vue carte (Mapbox)
 - Favoris pour retrouver un événement en un clic
 
 </td>
@@ -105,6 +106,7 @@ git clone https://github.com/RobinSartini/EventsHub.git && cd EventsHub && bun i
 - [Node.js](https://nodejs.org) 24, utilisé par le build du front (`bun run build`)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) pour la base PostgreSQL locale
 - Git
+- Pour la carte du front : un token public Mapbox (`pk.`), gratuit sur [mapbox.com](https://account.mapbox.com/access-tokens/), à mettre dans `VITE_MAPBOX_TOKEN` de `apps/web/.env`. Sans token, la carte affiche un message et le reste du site fonctionne
 - Pour l'app mobile uniquement : macOS, Xcode et [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
 Sous Windows, désactivez la conversion des fins de ligne pour ce dépôt **avant** de travailler dessus, sinon le hook de pre-commit refuse des fichiers que vous n'avez pas modifiés :
@@ -131,7 +133,7 @@ bun dev
 
 Cette commande fait tout, à chaque lancement :
 
-1. crée `.env` (identifiants PostgreSQL pour Docker) et `apps/server/.env` (configuration de l'API) à partir de leur `.env.example` s'ils n'existent pas, ou leur ajoute les variables manquantes sans toucher aux valeurs existantes. Les valeurs par défaut fonctionnent en local ;
+1. crée `.env` (identifiants PostgreSQL et token Mapbox pour Docker), `apps/server/.env` (configuration de l'API) et `apps/web/.env` (adresse de l'API, token Mapbox) à partir de leur `.env.example` s'ils n'existent pas, ou leur ajoute les variables manquantes sans toucher aux valeurs existantes. Les valeurs par défaut fonctionnent en local ;
 2. démarre PostgreSQL dans Docker (port 5432) et attend qu'il soit prêt ;
 3. applique le schéma Prisma à la base ;
 4. ajoute les données de démonstration (4 catégories, 30 événements) si la base ne contient aucun événement ;
@@ -238,6 +240,7 @@ flowchart LR
 
     subgraph Externe["Services externes"]
         OSM["🗺️ OpenStreetMap<br/>tuiles et géocodage"]
+        MAPBOX["🗺️ Mapbox<br/>carte web"]
         SMTP["✉️ SMTP<br/>emails"]
     end
 
@@ -245,7 +248,7 @@ flowchart LR
     MOB -- "HTTP / JSON" --> API
     CONTRACT -. "décrit" .-> API
     CONTRACT -. "mock en Debug" .-> MOB
-    WEB --> OSM
+    WEB --> MAPBOX
     MOB --> OSM
     API --> DB
     API --> OSM
@@ -256,11 +259,11 @@ Le **contrat OpenAPI** est la source de vérité entre les équipes : le front e
 
 | Couche              | Technologies                                                                                          |
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Web**             | React, React Router v8, TanStack Query et Form, shadcn/ui, TailwindCSS, Leaflet, Zod                  |
+| **Web**             | React, React Router v8, TanStack Query et Form, shadcn/ui, TailwindCSS, Mapbox GL, Zod                |
 | **API**             | Hono sur Bun, Zod, Better Auth, Prisma 7, Nodemailer, pdf-lib, qrcode                                 |
 | **Mobile**          | SwiftUI (`apps/native`)                                                                               |
 | **Base de données** | PostgreSQL 18 (`packages/db`)                                                                         |
-| **Services**        | OpenStreetMap (tuiles et géocodage Nominatim), serveur SMTP                                           |
+| **Services**        | Mapbox (carte web), OpenStreetMap (tuiles mobile et géocodage Nominatim), serveur SMTP                |
 | **Outillage**       | Bun, Vite+, Vitest, Storybook, Fumadocs, Docker Compose, GitHub Actions, Schemathesis, Redocly, Trivy |
 
 <details>
@@ -277,7 +280,7 @@ flowchart TD
     UI --> SHAD["shadcn/ui<br/>composants"]
     UI --> TW["TailwindCSS<br/>styles"]
     SHAD --> TW
-    APP --> MAP["Leaflet<br/>carte OpenStreetMap"]
+    APP --> MAP["Mapbox GL<br/>carte des événements"]
     APP --> AUTHC["Client Better Auth<br/>session"]
 ```
 
@@ -586,7 +589,7 @@ Les contributions sont les bienvenues. Ouvrez une _issue_ pour discuter d'un cha
 
 ## 🙏 Crédits
 
-- Cartographie : © les contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright)
+- Cartographie : © [Mapbox](https://www.mapbox.com/about/maps/), © les contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
 ## 📄 Licence
 
