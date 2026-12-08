@@ -1,16 +1,32 @@
 import SwiftUI
 
+/// Destination de navigation vers la fiche d'un événement.
+struct EventDetailRoute: Hashable {
+    let eventId: String
+}
+
 /// Écran « iOS 1 · Accueil » de la maquette.
 struct HomeView: View {
     @State private var viewModel: HomeViewModel
     @State private var query = ""
     @State private var showsFilters = false
+    @Environment(\.scenePhase) private var scenePhase
+    private let api: EventsAPI
 
     init(api: EventsAPI) {
+        self.api = api
         _viewModel = State(initialValue: HomeViewModel(api: api))
     }
 
+    /// La pile de navigation est fournie par l'appelant (`ContentView`), jamais créée ici.
     var body: some View {
+        homeContent
+            .navigationDestination(for: EventDetailRoute.self) { route in
+                EventDetailView(eventId: route.eventId, api: api)
+            }
+    }
+
+    private var homeContent: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -26,12 +42,12 @@ struct HomeView: View {
                         ) { showsFilters = true }
                         .padding(.top, 16)
                         if !viewModel.filters.isEmpty {
-                            ActiveFiltersBar(filters: viewModel.filters, onChange: apply) {
+                            ActiveFiltersBar(chips: viewModel.dayLabels.chips(for: viewModel.filters), onChange: apply) {
                                 Task { await viewModel.clearFilters() }
                             }
                             .padding(.top, 12)
                         }
-                        TonightHeader().padding(.top, 22)
+                        EventsSectionHeader(title: viewModel.sectionTitle).padding(.top, 22)
                     }
                     .padding(.horizontal, 20)
 
@@ -67,8 +83,13 @@ struct HomeView: View {
                 .offset(x: 110, y: -120)
                 .ignoresSafeArea()
         }
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: query) { await viewModel.search(query) }
         .task { await viewModel.loadFilterOptions() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await viewModel.reloadIfDayChanged() }
+        }
         .sheet(isPresented: $showsFilters) {
             HomeFiltersSheet(filters: viewModel.filters, cities: viewModel.cities, onApply: apply)
         }
@@ -103,10 +124,19 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity, minHeight: 200)
                 .padding(.horizontal, 20)
         } else {
+            let labels = viewModel.dayLabels
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
                     ForEach(Array(viewModel.events.enumerated()), id: \.element.id) { index, event in
-                        EventCard(event: event, tone: index)
+                        NavigationLink(value: EventDetailRoute(eventId: event.id)) {
+                            EventCard(event: event, timeBadge: labels.timeBadge(for: event.startDate), tone: index)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(event.name), \(event.location ?? "Lieu à venir")")
+                        .accessibilityHint("Ouvre la fiche de l'événement")
+                        .overlay(alignment: .topTrailing) {
+                            FavoriteButton().padding(14)
+                        }
                     }
                 }
             }
@@ -152,18 +182,18 @@ private struct HomeHeader: View {
                         }
                 }
                 .accessibilityLabel("Notifications")
-                Menu {
-                    Button("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                        Task { await auth?.signOut() }
+                if let auth {
+                    NavigationLink {
+                        ProfileView(api: URLSessionProfileAPI(), auth: auth)
+                    } label: {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.onPrimary)
+                            .frame(width: 44, height: 44)
+                            .background(Theme.primary, in: Circle())
                     }
-                } label: {
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Theme.onPrimary)
-                        .frame(width: 44, height: 44)
-                        .background(Theme.primary, in: Circle())
+                    .accessibilityLabel("Mon profil")
                 }
-                .accessibilityLabel("Mon profil")
             }
         }
     }
@@ -216,12 +246,14 @@ private struct SearchBar: View {
     }
 }
 
-private struct TonightHeader: View {
+private struct EventsSectionHeader: View {
+    let title: String
+
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             HStack(spacing: 8) {
                 Circle().fill(Theme.accentText).frame(width: 9, height: 9)
-                Text("Ce soir")
+                Text(title)
                     .font(.system(size: 19, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
             }
@@ -237,8 +269,9 @@ private struct TonightHeader: View {
 
 private struct EventCard: View {
     let event: Event
+    /// Heure de l'événement, précédée de sa date s'il n'a pas lieu aujourd'hui.
+    let timeBadge: String
     let tone: Int
-    @State private var isFavorite = false
 
     private var cover: Color { tone.isMultiple(of: 2) ? Theme.primary : Theme.accentSoft }
 
@@ -253,23 +286,12 @@ private struct EventCard: View {
                     .frame(width: 130, height: 130)
                     .offset(x: -30, y: 80)
 
-                Text(event.startDate, format: .dateTime.hour().minute())
+                Text(timeBadge)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 11).padding(.vertical, 5)
                     .background(Theme.surface, in: Capsule())
                     .padding(10)
-
-                Button { isFavorite.toggle() } label: {
-                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.accentText)
-                        .frame(width: 40, height: 40)
-                        .background(Theme.surface, in: Circle())
-                }
-                .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
-                .frame(maxWidth: .infinity, alignment: .topTrailing)
-                .padding(6)
             }
             .frame(height: 150)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 6,
@@ -303,6 +325,22 @@ private struct EventCard: View {
                                    bottomTrailingRadius: 32, topTrailingRadius: 32)
                 .stroke(Theme.border)
         )
+    }
+}
+
+/// Frère du lien de la carte (et non enfant) pour rester atteignable par VoiceOver.
+private struct FavoriteButton: View {
+    @State private var isFavorite = false
+
+    var body: some View {
+        Button { isFavorite.toggle() } label: {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.accentText)
+                .frame(width: 40, height: 40)
+                .background(Theme.surface, in: Circle())
+        }
+        .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
     }
 }
 
@@ -423,6 +461,8 @@ private struct FloatingTabBar: View {
             [EventCategory(id: "c1", name: "Musique", slug: "musique"), EventCategory(id: "c2", name: "Sport", slug: "sport")]
         }
         func fetchCities() async throws -> [String] { ["Lyon", "Valence"] }
+        func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
     }
-    return HomeView(api: Sample())
+    return NavigationStack { HomeView(api: Sample()) }
+        .environment(AuthStore(api: URLSessionAuthAPI()))
 }

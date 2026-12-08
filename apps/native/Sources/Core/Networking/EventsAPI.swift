@@ -8,4 +8,6 @@ protocol EventsAPI: Sendable {
     func fetchCategories() async throws -> [EventCategory]
     /// GET /cities
     func fetchCities() async throws -> [String]
+    /// GET /events/{id}
+    func fetchEvent(id: String) async throws -> Event
 }
