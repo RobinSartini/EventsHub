@@ -31,6 +31,7 @@ function syncEnv(examplePath: string, envPath: string) {
 export async function prepare() {
   syncEnv(".env.example", ".env");
   syncEnv("apps/server/.env.example", "apps/server/.env");
+  syncEnv("apps/web/.env.example", "apps/web/.env");
 
   const docker = await $`docker info`.quiet().nothrow();
   if (docker.exitCode !== 0) {

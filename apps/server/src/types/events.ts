@@ -1,3 +1,4 @@
+import type prisma from "@EventsHub/db";
 import { z } from "zod";
 
 const MAX_CAPACITY = 100_000;
@@ -10,21 +11,29 @@ const booleanFlag = z
   .transform((value) => value === "true")
   .optional();
 
+const searchFilters = {
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((value) => value || undefined),
+  category: z.string().trim().min(1).max(100).optional(),
+  from: dateOrDateTime
+    .transform((value) => new Date(isDateOnly(value) ? `${value}T00:00:00.000Z` : value))
+    .optional(),
+  to: dateOrDateTime
+    .transform((value) => new Date(isDateOnly(value) ? `${value}T23:59:59.999Z` : value))
+    .optional(),
+};
+
+const fromNotAfterTo = (query: { from?: Date; to?: Date }) =>
+  !query.from || !query.to || query.from <= query.to;
+const fromAfterTo = { message: "from must be before or equal to to", path: ["to"] };
+
 export const listEventsQuery = z
   .object({
-    q: z
-      .string()
-      .trim()
-      .max(100)
-      .optional()
-      .transform((value) => value || undefined),
-    category: z.string().trim().min(1).max(100).optional(),
-    from: dateOrDateTime
-      .transform((value) => new Date(isDateOnly(value) ? `${value}T00:00:00.000Z` : value))
-      .optional(),
-    to: dateOrDateTime
-      .transform((value) => new Date(isDateOnly(value) ? `${value}T23:59:59.999Z` : value))
-      .optional(),
+    ...searchFilters,
     city: z.string().trim().min(1).max(100).optional(),
     sort: z.enum(["date", "distance"]).default("date"),
     lat: z.coerce.number().min(-90).max(90).optional(),
@@ -36,10 +45,7 @@ export const listEventsQuery = z
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(12),
   })
-  .refine((query) => !query.from || !query.to || query.from <= query.to, {
-    message: "from must be before or equal to to",
-    path: ["to"],
-  })
+  .refine(fromNotAfterTo, fromAfterTo)
   .refine((query) => (query.lat === undefined) === (query.lng === undefined), {
     message: "lat and lng go together",
     path: ["lng"],
@@ -58,15 +64,20 @@ export type ListEventsQuery = z.infer<typeof listEventsQuery>;
 const longitude = z.number().min(-180).max(180);
 const latitude = z.number().min(-90).max(90);
 
-export const mapEventsQuery = z.object({
-  bbox: z
-    .string()
-    .transform((value) => value.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN)))
-    .pipe(z.tuple([longitude, latitude, longitude, latitude]))
-    .refine(([minLng, minLat, maxLng, maxLat]) => minLng <= maxLng && minLat <= maxLat, {
-      message: "bbox minimums must not exceed maximums",
-    }),
-});
+export const mapEventsQuery = z
+  .object({
+    bbox: z
+      .string()
+      .transform((value) =>
+        value.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN)),
+      )
+      .pipe(z.tuple([longitude, latitude, longitude, latitude]))
+      .refine(([minLng, minLat, maxLng, maxLat]) => minLng <= maxLng && minLat <= maxLat, {
+        message: "bbox minimums must not exceed maximums",
+      }),
+    ...searchFilters,
+  })
+  .refine(fromNotAfterTo, fromAfterTo);
 
 export type Event = {
   id: string;
@@ -180,3 +191,13 @@ export type AdminEvent = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type MapEventsQuery = z.infer<typeof mapEventsQuery>;
+export type EventFilters = Partial<ListEventsQuery>;
+export type CreateEventBody = z.infer<typeof createEventBody>;
+export type EventWhere = NonNullable<
+  NonNullable<Parameters<typeof prisma.event.findMany>[0]>["where"]
+>;
+export type Position = { lat: number; lng: number };
+export type OrganizerEventBody = z.infer<typeof organizerEventBody>;
+export type EventDates = { startDate: Date; endDate: Date | null };

@@ -169,7 +169,9 @@ private struct EventDetailMessage: View {
 
 #Preview {
     struct Sample: EventsAPI {
-        func fetchEvents() async throws -> [Event] { [] }
+        func fetchEvents(_ query: EventsQuery) async throws -> [Event] { [] }
+        func fetchCategories() async throws -> [EventCategory] { [] }
+        func fetchCities() async throws -> [String] { [] }
 
         func fetchEvent(id: String) async throws -> Event {
             Event(id: id, name: "Nuit Fluo", organizerId: "org_1", startDate: .now,

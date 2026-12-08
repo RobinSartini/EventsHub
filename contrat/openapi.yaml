@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.18.0
+  version: 1.19.0
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -190,6 +190,8 @@ paths:
       description: >
         Les événements publiés qui ont des coordonnées et se trouvent dans la zone `bbox`, triés par
         date de début croissante. Au plus 500 événements, sans pagination. Public, sans authentification.
+        Accepte les filtres `q`, `category`, `from` et `to` de `GET /events`, avec les mêmes règles,
+        pour que la carte montre les mêmes événements que la liste filtrée.
       security: []
       parameters:
         - name: bbox
@@ -201,6 +203,32 @@ paths:
           description: >
             Zone visible de la carte : `minLng,minLat,maxLng,maxLat` (ordre GeoJSON), en degrés.
             `minLng` ≤ `maxLng` et `minLat` ≤ `maxLat` ; une zone qui traverse l'antiméridien est refusée.
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: Recherche par mot-clé, comme `q` dans `GET /events`. Une recherche vide est ignorée.
+        - name: category
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: Filtrer par catégorie (slug ou id), comme `category` dans `GET /events`.
+        - name: from
+          in: query
+          schema:
+            type: string
+          example: "2027-01-10"
+          description: Borne basse incluse sur `startDate`, au même format que `from` dans `GET /events`.
+        - name: to
+          in: query
+          schema:
+            type: string
+          example: "2027-01-10"
+          description: >
+            Borne haute incluse sur `startDate`, au même format que `to` dans `GET /events`. `from`
+            doit être antérieur ou égal à `to`, sinon 400.
       responses:
         "200":
           description: >
@@ -216,8 +244,9 @@ paths:
         "400":
           description: >
             `bbox` absent, mal formé (pas 4 nombres séparés par des virgules), hors bornes (longitude entre
-            -180 et 180, latitude entre -90 et 90) ou avec un minimum supérieur au maximum. `error` vaut
-            `Invalid query` et `details.bbox` donne la raison.
+            -180 et 180, latitude entre -90 et 90) ou avec un minimum supérieur au maximum ; ou filtre
+            invalide, comme dans `GET /events` (`q` ou `category` de plus de 100 caractères, date mal
+            formée, `from` après `to`). `error` vaut `Invalid query` et `details` donne la raison par champ.
           content:
             application/json:
               schema:

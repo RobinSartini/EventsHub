@@ -20,6 +20,9 @@ model User {
   accounts      Account[]
   role          Role       @default(user)
   status        UserStatus @default(active)
+  city          String?
+  publicProfile Boolean    @default(false)
+  reminderDayBefore Boolean @default(true)
   events        Event[]    @relation("OrganizedEvents")
   tickets       Ticket[]
   favorites     Favorite[]

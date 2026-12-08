@@ -12,8 +12,18 @@ private final class ScriptedEventDetailAPI: EventsAPI, @unchecked Sendable {
 
     init(_ results: [Result<Event, Error>]) { self.results = results }
 
-    func fetchEvents() async throws -> [Event] {
+    func fetchEvents(_ query: EventsQuery) async throws -> [Event] {
         Issue.record("fetchEvents ne doit pas être appelé par la fiche")
+        return []
+    }
+
+    func fetchCategories() async throws -> [EventCategory] {
+        Issue.record("fetchCategories ne doit pas être appelé par la fiche")
+        return []
+    }
+
+    func fetchCities() async throws -> [String] {
+        Issue.record("fetchCities ne doit pas être appelé par la fiche")
         return []
     }
 

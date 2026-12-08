@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { remainingSeats } from "@/routes/registrations/seats";
+import { remainingSeats } from "@/lib/seats";
 
 describe("remainingSeats", () => {
   test("remaining seats are the capacity minus the registrations", () => {

@@ -63,11 +63,13 @@ struct APIClient: Sendable {
     /// `component` est une valeur dynamique (un id) ajoutée après `path` comme un seul segment échappé.
     @discardableResult
     func sendRaw(
-        _ method: String, path: String, component: String? = nil, body: (any Encodable)? = nil
+        _ method: String, path: String, component: String? = nil, query: [URLQueryItem] = [],
+        body: (any Encodable)? = nil
     ) async throws -> Data {
         guard let baseURL else { throw APIError.invalidURL }
-        var url = baseURL.appending(path: path)
-        if let component { url.append(component: component) }
+        var resource = baseURL.appending(path: path)
+        if let component { resource.append(component: component) }
+        guard let url = Self.url(resource, query: query) else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = method
         if let origin, !origin.isEmpty { request.setValue(origin, forHTTPHeaderField: "Origin") }
@@ -104,14 +106,25 @@ struct APIClient: Sendable {
 
     /// Exécute la requête et décode la réponse JSON.
     func send<T: Decodable>(
-        _ method: String, path: String, component: String? = nil, body: (any Encodable)? = nil
+        _ method: String, path: String, component: String? = nil, query: [URLQueryItem] = [],
+        body: (any Encodable)? = nil
     ) async throws -> T {
-        let data = try await sendRaw(method, path: path, component: component, body: body)
+        let data = try await sendRaw(method, path: path, component: component, query: query, body: body)
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
             throw APIError.decoding
         }
+    }
+
+    /// Ajoute les paramètres encodés. `URLComponents` laisse `+` tel quel, que le serveur lirait
+    /// comme une espace : il est encodé à la main.
+    private static func url(_ url: URL, query: [URLQueryItem]) -> URL? {
+        guard !query.isEmpty else { return url }
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.queryItems = query
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
     }
 
     private static let encoder = JSONEncoder()

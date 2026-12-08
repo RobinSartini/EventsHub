@@ -26,6 +26,18 @@ extension Networking {
         #expect(StubURLProtocol.lastRequest?.url?.path == "/items")
     }
 
+    @Test func queryItemsArePercentEncodedIncludingReservedCharacters() async throws {
+        let client = makeStubClient(body: #"{"name":"a","at":"2026-11-16T10:00:00Z"}"#)
+        let _: Item = try await client.send("GET", path: "items", query: [URLQueryItem(name: "q", value: "rock & c++ = été")])
+        #expect(StubURLProtocol.lastRequest?.url?.absoluteString == "http://test.local/items?q=rock%20%26%20c%2B%2B%20%3D%20%C3%A9t%C3%A9")
+    }
+
+    @Test func queryItemsEncodeHashAndEmoji() async throws {
+        let client = makeStubClient(body: #"{"name":"a","at":"2026-11-16T10:00:00Z"}"#)
+        let _: Item = try await client.send("GET", path: "items", query: [URLQueryItem(name: "q", value: "c# 🎉")])
+        #expect(StubURLProtocol.lastRequest?.url?.absoluteString == "http://test.local/items?q=c%23%20%F0%9F%8E%89")
+    }
+
     @Test func decodesDatesWithAndWithoutFractions() async throws {
         let withFraction: Item = try await makeStubClient(body: #"{"name":"a","at":"2026-11-16T10:00:00.500Z"}"#).send("GET", path: "i")
         let plain: Item = try await makeStubClient(body: #"{"name":"a","at":"2026-11-16T10:00:00Z"}"#).send("GET", path: "i")
