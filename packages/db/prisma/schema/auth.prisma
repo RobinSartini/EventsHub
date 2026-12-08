@@ -19,6 +19,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   role          Role       @default(user)
+  stripeCustomerId String? @unique
   status        UserStatus @default(active)
   city          String?
   publicProfile Boolean    @default(false)

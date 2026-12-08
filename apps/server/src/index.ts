@@ -13,6 +13,7 @@ import { cityRoutes } from "@/routes/cities";
 import { eventRoutes } from "@/routes/events";
 import { favoriteRoutes } from "@/routes/favorites";
 import { meRoutes } from "@/routes/me";
+import { paymentMethodRoutes } from "@/routes/payment-methods";
 import { userRoutes } from "@/routes/users";
 import { errorHandler, notFoundHandler } from "@/errors";
 import { rejectNullBytes } from "@/middleware/reject-null-bytes";
@@ -45,6 +46,7 @@ app.route("/", registrationRoutes);
 app.route("/tickets", ticketRoutes);
 app.route("/admin/events", adminEventRoutes);
 app.route("/me/favorites", favoriteRoutes);
+app.route("/me/payment-methods", paymentMethodRoutes);
 app.route("/me", meRoutes);
 
 app.get("/", (c) => {
