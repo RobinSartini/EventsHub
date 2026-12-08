@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+const MAX_CAPACITY = 100_000;
+const MAX_PRICE_CENTS = 1_000_000;
+
 const dateOrDateTime = z.iso.date().or(z.iso.datetime({ offset: true }));
 const isDateOnly = (value: string) => value.length === 10;
 const booleanFlag = z
@@ -29,7 +32,7 @@ export const listEventsQuery = z
     radius: z.coerce.number().min(1).max(100).optional(),
     accessible: booleanFlag,
     kidFriendly: booleanFlag,
-    maxPriceCents: z.coerce.number().int().min(0).optional(),
+    maxPriceCents: z.coerce.number().int().min(0).max(MAX_PRICE_CENTS).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(12),
   })
@@ -106,8 +109,8 @@ export const createEventBody = z
     city: z.string().trim().min(1).max(100),
     latitude: z.number().min(-90).max(90).nullable().optional(),
     longitude: z.number().min(-180).max(180).nullable().optional(),
-    capacity: z.number().int().min(1).nullable().optional(),
-    priceCents: z.number().int().min(0).optional(),
+    capacity: z.number().int().min(1).max(MAX_CAPACITY).nullable().optional(),
+    priceCents: z.number().int().min(0).max(MAX_PRICE_CENTS).optional(),
     isAccessible: z.boolean().optional(),
     isKidFriendly: z.boolean().optional(),
   })
@@ -137,8 +140,8 @@ const editableEventFields = z
     city: z.string().trim().min(1).optional(),
     latitude: z.number().min(-90).max(90).nullable().optional(),
     longitude: z.number().min(-180).max(180).nullable().optional(),
-    capacity: z.number().int().min(1).nullable().optional(),
-    priceCents: z.number().int().min(0).optional(),
+    capacity: z.number().int().min(1).max(MAX_CAPACITY).nullable().optional(),
+    priceCents: z.number().int().min(0).max(MAX_PRICE_CENTS).optional(),
     isAccessible: z.boolean().optional(),
     isKidFriendly: z.boolean().optional(),
   })

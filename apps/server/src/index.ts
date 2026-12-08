@@ -17,6 +17,7 @@ import { favoriteRoutes } from "@/routes/favorites";
 import { userRoutes } from "@/routes/users";
 import { organizerEventRoutes } from "@/routes/organizer-events";
 import { errorHandler } from "@/errors";
+import { rejectNullBytes } from "@/middleware/reject-null-bytes";
 
 const app = new Hono();
 
@@ -33,6 +34,7 @@ app.use(
     credentials: true,
   }),
 );
+app.use(rejectNullBytes);
 
 app.route("/api/auth", authRoutes);
 app.route("/geocode", geocodeRoutes);

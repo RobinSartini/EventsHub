@@ -1,7 +1,10 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.14.0
+  version: 1.16.1
+servers:
+  - url: http://localhost:3000
+    description: Serveur local (`bun dev`)
 paths:
   /events:
     post:
@@ -41,6 +44,7 @@ paths:
         "500":
           description: Erreur interne du serveur.
     get:
+      security: []
       summary: Récupérer la liste des événements
       description: >
         Récupère les événements publiés, avec filtrage optionnel. Triés par date de début croissante,
@@ -144,6 +148,7 @@ paths:
           schema:
             type: integer
             minimum: 0
+            maximum: 1000000
           description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
@@ -230,7 +235,8 @@ paths:
     get:
       summary: Récupérer la fiche d'un événement
       description: >
-        Renvoie un événement par son id, publié ou annulé (`status` permet d'afficher l'annulation).
+        Renvoie un événement par son id, publié ou annulé (`status` permet d'afficher l'annulation),
+        avec ses places restantes (`remainingSeats`).
         Public, sans authentification.
       security: []
       parameters:
@@ -990,8 +996,117 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /events/{id}/registrations:
+    post:
+      summary: M'inscrire à un événement
+      description: >
+        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié et pas encore commencé
+        accepte des inscriptions, une seule fois par utilisateur, et dans la limite de `capacity`
+        (`null` : illimité). Quand deux personnes prennent la dernière place en même temps, une seule
+        inscription réussit.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Inscription créée.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Événement annulé, déjà commencé, complet, ou utilisateur déjà inscrit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /registrations/{id}:
+    delete:
+      summary: Me désinscrire
+      description: >
+        Supprime l'inscription de l'utilisateur connecté, ce qui libère sa place. Seul l'inscrit peut
+        supprimer son inscription.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Inscription supprimée.
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'inscription appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Inscription introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /me/registrations:
+    get:
+      summary: Récupérer mes inscriptions
+      description: >
+        Les inscriptions de l'utilisateur connecté, de la plus récente à la plus ancienne, avec leur
+        événement (annulé compris). Sans pagination. Tableau vide s'il n'y en a aucune.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Liste des inscriptions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Registration"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /api/auth/sign-up/email:
     post:
+      security: []
       summary: "Inscription d'un utilisateur"
       description: Crée un nouveau compte (rôle `user`, statut `active`) via Better Auth. La session est établie via un cookie httpOnly.
       requestBody:
@@ -1025,6 +1140,7 @@ paths:
 
   /api/auth/sign-in/email:
     post:
+      security: []
       summary: "Connexion d'un utilisateur"
       description: Authentifie un utilisateur via Better Auth. La session est établie via un cookie httpOnly.
       requestBody:
@@ -1145,6 +1261,7 @@ paths:
 
   /api/auth/jwks:
     get:
+      security: []
       summary: "Clés publiques de signature des access tokens"
       description: JSON Web Key Set servant à vérifier les access tokens émis par `/api/auth/refresh`.
       responses:
@@ -1254,6 +1371,13 @@ components:
           description: >
             Distance en kilomètres depuis `lat`/`lng`. Présent seulement quand la position est fournie ;
             `null` si l'événement n'a pas de coordonnées.
+        remainingSeats:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >
+            Places restantes : `capacity` moins le nombre d'inscriptions, jamais négatif. Présent
+            seulement dans `GET /events/{id}` ; `null` si la capacité est illimitée.
 
     Category:
       type: object
@@ -1318,11 +1442,13 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
           description: Nombre de places ; `null` ou absent pour un nombre illimité.
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
           default: 0
         isAccessible:
           type: boolean
@@ -1369,6 +1495,7 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
         status:
           type: string
@@ -1376,6 +1503,7 @@ components:
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
@@ -1420,10 +1548,12 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
@@ -1504,6 +1634,23 @@ components:
         password:
           type: string
           format: password
+
+    Registration:
+      type: object
+      required: [id, eventId, userId, createdAt, event]
+      properties:
+        id:
+          type: string
+          example: "cuid_reg123"
+        eventId:
+          type: string
+        userId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        event:
+          $ref: "#/components/schemas/Event"
 
     Session:
       type: object
