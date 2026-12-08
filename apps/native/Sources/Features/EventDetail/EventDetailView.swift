@@ -156,6 +156,7 @@ private struct EventDetailMessage: View {
                 Button("Réessayer", action: retry)
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.primary)
+                    .foregroundStyle(Theme.onPrimary)
                     .accessibilityHint("Relance le chargement de l'événement")
             }
         }
