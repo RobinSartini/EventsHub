@@ -409,6 +409,8 @@ Pour un appareil physique, voir [`apps/native/README.md`](apps/native/README.md)
 - **Commits et titres de PR** : [Conventional Commits](https://www.conventionalcommits.org/fr/) (`feat`, `fix`, `docs`, `refactor`, `test`, `ci`…), en anglais.
 - **Contrat d'API** : versionné en SemVer dans `info.version` de `contrat/openapi.yaml` (mineure pour un ajout, majeure pour un changement cassant). Historique dans [`docs/contrat.md`](docs/contrat.md).
 - **Images Docker** : chaque push validé sur `dev`, `staging` ou `main` publie des images taguées `<branche>-<sha court>`, qui servent à déployer ou revenir à une version. Voir [`docs/ci.md`](docs/ci.md).
+  - API : [`ghcr.io/robinsartini/eventshub-server`](https://github.com/RobinSartini/EventsHub/pkgs/container/eventshub-server) (`docker pull ghcr.io/robinsartini/eventshub-server:main`)
+  - Front : [`ghcr.io/robinsartini/eventshub-web`](https://github.com/RobinSartini/EventsHub/pkgs/container/eventshub-web) (`docker pull ghcr.io/robinsartini/eventshub-web:main`)
 
 ## 📚 Documentation
 
