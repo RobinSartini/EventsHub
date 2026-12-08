@@ -126,7 +126,7 @@ export const listAdminEventsQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const updateEventBody = z
+const editableEventFields = z
   .object({
     name: z.string().trim().min(1).optional(),
     description: z.string().trim().nullable().optional(),
@@ -138,13 +138,21 @@ export const updateEventBody = z
     latitude: z.number().min(-90).max(90).nullable().optional(),
     longitude: z.number().min(-180).max(180).nullable().optional(),
     capacity: z.number().int().min(1).nullable().optional(),
-    status: z.enum(eventStatuses).optional(),
     priceCents: z.number().int().min(0).optional(),
     isAccessible: z.boolean().optional(),
     isKidFriendly: z.boolean().optional(),
   })
-  .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: "Provide at least one field" });
+  .strict();
+
+const hasAField = (body: object) => Object.keys(body).length > 0;
+
+export const updateEventBody = editableEventFields
+  .extend({ status: z.enum(eventStatuses).optional() })
+  .refine(hasAField, { message: "Provide at least one field" });
+
+export const organizerEventBody = editableEventFields.refine(hasAField, {
+  message: "Provide at least one field",
+});
 
 export type ListAdminEventsQuery = z.infer<typeof listAdminEventsQuery>;
 export type UpdateEventBody = z.infer<typeof updateEventBody>;
