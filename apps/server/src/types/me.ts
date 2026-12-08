@@ -5,7 +5,7 @@ const atLeastOneField = { message: "Provide at least one field" };
 
 export const profileUpdateBody = z
   .object({
-    name: z.string().trim().min(2).optional(),
+    name: z.string().trim().min(2).max(100).optional(),
     image: z
       .url({ protocol: /^https$/ })
       .max(2048)

@@ -52,6 +52,7 @@ describe("PATCH /me", () => {
     ["the role", { role: "admin" }],
     ["the email", { email: "eve@example.com" }],
     ["a one-letter name", { name: "A" }],
+    ["a name over 100 characters", { name: "a".repeat(101) }],
     ["an avatar outside https", { image: "http://example.com/ada.png" }],
     ["an empty city", { city: " " }],
     ["a non-boolean visibility", { publicProfile: "yes" }],
