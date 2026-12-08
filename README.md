@@ -214,13 +214,7 @@ xcodegen generate
 open EventsHub.xcodeproj
 ```
 
-En Debug, l'app appelle un serveur mock généré à partir du contrat d'API, sur le port 4010. Lancez-le depuis la racine du dépôt avant l'app :
-
-```bash
-npx @stoplight/prism-cli mock contrat/openapi.yaml -p 4010
-```
-
-Pour un appareil physique, voir [`apps/native/README.md`](apps/native/README.md).
+En Debug, l'app appelle la vraie API de la stack Docker (`http://localhost:3001`) : lancez `bun run docker:up` avant l'app. Pour utiliser l'API de `bun dev` ou un appareil physique, surchargez l'URL et l'origine dans `Config/Local.xcconfig`, comme l'explique [`apps/native/README.md`](apps/native/README.md).
 
 </details>
 
@@ -312,7 +306,7 @@ flowchart TD
 
 ## 🔒 Une pipeline qui protège le contrat
 
-Chaque pull request et chaque push sur `dev`, `staging` et `main` passent par cinq jobs. `dev` et `main` sont protégées : pull request, approbation et checks verts obligatoires, push direct et suppression interdits.
+Chaque pull request et chaque push sur `dev`, `staging` et `main` passent par cinq jobs. Les trois branches sont protégées : pull request, approbation et checks verts obligatoires, push direct et suppression interdits.
 
 ```mermaid
 flowchart LR
@@ -548,6 +542,7 @@ La documentation complète est servie par Fumadocs sur http://localhost:4000 ave
 | [`docs/contrat.md`](docs/contrat.md)           | Le contrat d'API : où le lire, ses conventions, comment le modifier, son historique |
 | [`docs/ci.md`](docs/ci.md)                     | Ce que vérifie la CI, les images Docker, le déploiement et le rollback              |
 | [`docs/test.md`](docs/test.md)                 | Lancer et écrire les tests, back, web et iOS                                        |
+| [`docs/charge.md`](docs/charge.md)             | Les tests de charge : scénario, lancement et résultats                              |
 | [`docs/decisions.md`](docs/decisions.md)       | Les choix techniques, leur raison et la PR qui les a introduits                     |
 | [`docs/objectifs.md`](docs/objectifs.md)       | Les objectifs de l'équipe, avec leur preuve et leur responsable                     |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md)           | Branches, commits, pull requests et review                                          |
@@ -557,7 +552,7 @@ La documentation complète est servie par Fumadocs sur http://localhost:4000 ave
 ## 🗂️ Structure du projet
 
 ```text
-eventhub/
+EventsHub/
 ├── apps/
 │   ├── web/         # Front web : React Router v8, shadcn/ui, Storybook
 │   ├── server/      # API : Hono sur Bun
