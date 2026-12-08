@@ -51,6 +51,11 @@ export const Surface: Story = {
   args: { variant: "surface", size: "sm", children: "Voir la liste" },
 };
 
+export const Inverse: Story = {
+  name: "Inversé",
+  args: { variant: "inverse", children: "Afficher la carte" },
+};
+
 export const Large: Story = {
   name: "Grand",
   args: {
