@@ -2,12 +2,16 @@ import MapKit
 import SwiftUI
 
 /// Fiche d'un événement (US-07) : `GET /events/{id}`, catégorie résolue par `GET /categories`.
+/// Inscription (US-18) : `POST /events/{id}/registrations`, réservée aux personnes connectées.
 struct EventDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: EventDetailViewModel
 
-    init(eventId: String, api: EventsAPI) {
-        _viewModel = State(initialValue: EventDetailViewModel(eventId: eventId, api: api))
+    /// Sans `auth` (aperçus), la personne est considérée comme non connectée : le bouton est bloqué.
+    init(eventId: String, api: EventsAPI, registrations: RegistrationsAPI, auth: AuthStore?) {
+        _viewModel = State(initialValue: EventDetailViewModel(
+            eventId: eventId, api: api, registrations: registrations, auth: auth
+        ))
     }
 
     var body: some View {
@@ -18,7 +22,12 @@ struct EventDetailView: View {
                     .accessibilityLabel("Chargement de l'événement")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded(let event):
-                EventDetailContent(event: event, categoryName: viewModel.categoryName, dateLine: viewModel.dateLine)
+                EventDetailContent(
+                    event: event, categoryName: viewModel.categoryName, dateLine: viewModel.dateLine,
+                    registration: viewModel.registrationButton, registrationMessage: viewModel.registrationMessage
+                ) {
+                    Task { await viewModel.register() }
+                }
             case .notFound:
                 EventDetailMessage(
                     title: "Événement introuvable",
@@ -47,6 +56,14 @@ struct EventDetailView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
+        .onChange(of: viewModel.registrationMessage) { _, message in
+            guard let message else { return }
+            AccessibilityNotification.Announcement(message).post()
+        }
+        .onChange(of: viewModel.registrationConfirmed) { _, confirmed in
+            guard confirmed else { return }
+            AccessibilityNotification.Announcement("Réservation confirmée").post()
+        }
     }
 }
 
@@ -72,6 +89,9 @@ private struct EventDetailContent: View {
     let event: Event
     let categoryName: String?
     let dateLine: String?
+    let registration: EventRegistrationButton?
+    let registrationMessage: String?
+    let register: () -> Void
 
     private static let sheetOverlap: CGFloat = 32
 
@@ -94,7 +114,11 @@ private struct EventDetailContent: View {
             .scrollEdgeEffectHidden(true, for: .top)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let bar = EventDetailFormat.bottomBar(for: event) { EventDetailBottomBarView(bar: bar) }
+            if let bar = EventDetailFormat.bottomBar(for: event, registration: registration) {
+                EventDetailBottomBarView(
+                    bar: bar, registration: registration, message: registrationMessage, register: register
+                )
+            }
         }
     }
 
@@ -330,20 +354,34 @@ private struct GoodToKnowList: View {
 
 private struct EventDetailBottomBarView: View {
     let bar: EventDetailBottomBar
+    let registration: EventRegistrationButton?
+    let message: String?
+    let register: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var shape: UnevenRoundedRectangle { UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28) }
 
+    /// Aux tailles d'accessibilité, le bouton passe sous le prix et prend toute la largeur.
+    private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let price = bar.price {
-                Text(price)
-                    .scaledFont(18, weight: .bold, design: .monospaced, relativeTo: .headline)
-                    .foregroundStyle(Theme.text)
-            }
-            if let status = bar.status {
-                Text(status)
-                    .scaledFont(12, weight: .heavy, relativeTo: .caption)
+        VStack(alignment: .leading, spacing: 10) {
+            if let message {
+                Text(message)
+                    .scaledFont(13, weight: .heavy, relativeTo: .footnote)
                     .foregroundStyle(Theme.accentText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let layout = isStacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                if bar.price != nil || bar.status != nil { summary }
+                if let registration {
+                    if !isStacked { Spacer(minLength: 0) }
+                    RegistrationButton(state: registration, fillsWidth: isStacked, action: register)
+                }
             }
         }
         .padding(.horizontal, 20)
@@ -358,8 +396,54 @@ private struct EventDetailBottomBarView: View {
                 .padding(.bottom, -1)
                 .ignoresSafeArea(edges: [.bottom, .horizontal])
         }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let price = bar.price {
+                Text(price)
+                    .scaledFont(18, weight: .bold, design: .monospaced, relativeTo: .headline)
+                    .foregroundStyle(Theme.text)
+            }
+            if let status = bar.status {
+                Text(status)
+                    .scaledFont(12, weight: .heavy, relativeTo: .caption)
+                    .foregroundStyle(Theme.accentText)
+            }
+        }
         .accessibilityElement(children: .combine)
     }
+}
+
+/// Bouton principal de la maquette (capsule de 54 pt) ; le libellé passe à la ligne plutôt que d'être coupé.
+private struct RegistrationButton: View {
+    let state: EventRegistrationButton
+    let fillsWidth: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if state == .sending { ProgressView().tint(Theme.onPrimary) }
+                if state == .registered { Image(systemName: "checkmark") }
+                Text(state.title)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .scaledFont(16, weight: .heavy, relativeTo: .headline)
+            .foregroundStyle(isProminent ? Theme.onPrimary : Theme.text)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 8)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 54)
+            .background(isProminent ? Theme.primary : Theme.primarySoft, in: RoundedRectangle(cornerRadius: 27))
+        }
+        .buttonStyle(.plain)
+        .disabled(!state.isEnabled)
+        .accessibilityLabel(state.title)
+    }
+
+    /// Les états bloqués sont atténués par la couleur, pas par l'opacité, pour rester lisibles.
+    private var isProminent: Bool { state == .bookable || state == .sending }
 }
 
 // MARK: - États introuvable / erreur
@@ -432,5 +516,9 @@ private extension View {
                   remainingSeats: 18, isAccessible: true, isKidFriendly: true, latitude: 44.9334, longitude: 4.8924)
         }
     }
-    return NavigationStack { EventDetailView(eventId: "1", api: Sample()) }
+    struct NoRegistrations: RegistrationsAPI {
+        func register(eventId: String) async throws -> Registration { throw APIError.unauthorized }
+        func fetchMyRegistrations() async throws -> [Registration] { [] }
+    }
+    return NavigationStack { EventDetailView(eventId: "1", api: Sample(), registrations: NoRegistrations(), auth: nil) }
 }

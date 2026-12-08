@@ -61,7 +61,7 @@ extension AuthError {
         case .unauthorized: self = .invalidCredentials
         case .forbidden: self = .forbidden
         case .unprocessable: self = .emailAlreadyUsed
-        case .notFound, .server, .decoding: self = .server
+        case .notFound, .conflict, .server, .decoding: self = .server
         }
     }
 }
