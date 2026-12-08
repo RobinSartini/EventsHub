@@ -7,6 +7,7 @@ export const env = createEnv({
   clientPrefix: "VITE_",
   client: {
     VITE_SERVER_URL: z.url().default("http://localhost:3000"),
+    VITE_MAPBOX_TOKEN: z.string().startsWith("pk.").optional().catch(undefined),
   },
   runtimeEnv: (import.meta as ImportMeta & { env: ImportMetaEnvRecord }).env,
   emptyStringAsUndefined: true,

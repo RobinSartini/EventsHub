@@ -4,7 +4,7 @@ import { Button } from "./button";
 
 type IconButtonProps = Omit<ComponentProps<typeof Button>, "aria-label" | "variant" | "size"> & {
   "aria-label": string;
-  variant?: "default" | "outline" | "primary" | "ghost";
+  variant?: "default" | "outline" | "primary" | "ghost" | "surface";
   size?: "default" | "lg";
 };
 
@@ -13,6 +13,7 @@ const variants = {
   outline: "outline",
   primary: "default",
   ghost: "ghost",
+  surface: "surface",
 } as const;
 const sizes = { default: "icon", lg: "icon-lg" } as const;
 

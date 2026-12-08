@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { eventsQuery, nextPage, readHomeSearch, TONIGHT, writeHomeSearch } from "./home-search";
+import {
+  eventsQuery,
+  mapQuery,
+  nextPage,
+  readHomeSearch,
+  readHomeView,
+  TONIGHT,
+  writeHomeSearch,
+} from "./home-search";
 
 const read = (search: string) => readHomeSearch(new URLSearchParams(search));
 const today = new Date(2026, 10, 17);
@@ -38,9 +46,19 @@ describe("readHomeSearch", () => {
   });
 });
 
+describe("readHomeView", () => {
+  it("revient à la liste pour une vue inconnue", () => {
+    expect(readHomeView(new URLSearchParams("vue=satellite"))).toBe("list");
+  });
+});
+
 describe("writeHomeSearch", () => {
   it("n'écrit que les champs remplis", () => {
-    expect(writeHomeSearch({ q: "jazz", city: undefined }).toString()).toBe("q=jazz");
+    expect(writeHomeSearch({ q: "jazz", city: undefined }, "list").toString()).toBe("q=jazz");
+  });
+
+  it("garde la vue carte dans l'URL", () => {
+    expect(writeHomeSearch({ q: "jazz" }, "map").toString()).toBe("q=jazz&vue=carte");
   });
 });
 
@@ -73,6 +91,38 @@ describe("eventsQuery", () => {
     const params = query(`category=${TONIGHT}`, new Date(2026, 10, 17, 20, 35));
 
     expect(params.get("from")).toBe(new Date(2026, 10, 17, 20).toISOString());
+  });
+});
+
+describe("mapQuery", () => {
+  it("demande la zone visible avec les filtres de la recherche", () => {
+    const query = new URLSearchParams(
+      mapQuery(read("q=jazz&category=musique"), today, "4.8,44.9,5,45"),
+    );
+
+    expect([query.get("bbox"), query.get("q"), query.get("category")]).toEqual([
+      "4.8,44.9,5,45",
+      "jazz",
+      "musique",
+    ]);
+  });
+
+  it("écarte les événements passés quand aucune date n'est choisie", () => {
+    const query = new URLSearchParams(mapQuery(read(""), today, "4.8,44.9,5,45"));
+
+    expect(query.get("from")).toBe(today.toISOString());
+  });
+
+  it("garde la date choisie", () => {
+    const query = new URLSearchParams(mapQuery(read("from=2026-12-24"), today, "4.8,44.9,5,45"));
+
+    expect(query.get("from")).toBe(new Date(2026, 11, 24).toISOString());
+  });
+
+  it("laisse la ville de côté, la zone visible faisant foi", () => {
+    const query = mapQuery(read("city=Lyon"), today, "4.8,44.9,5,45");
+
+    expect(new URLSearchParams(query).has("city")).toBe(false);
   });
 });
 

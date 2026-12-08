@@ -16,6 +16,8 @@ export type HomeFilters = {
 
 export type Sort = "date" | "distance";
 
+export type HomeView = "list" | "map";
+
 export type Position = { lat: number; lng: number };
 
 function text(value: string | null): string | undefined {
@@ -48,8 +50,18 @@ function toSearchParams(fields: Record<string, string | undefined>): URLSearchPa
   return params;
 }
 
-export function writeHomeSearch(fields: HomeFilters): URLSearchParams {
-  return toSearchParams(fields);
+export function readHomeView(params: URLSearchParams): HomeView {
+  return params.get("vue") === "carte" ? "map" : "list";
+}
+
+export function writeHomeSearch(fields: HomeFilters, view: HomeView): URLSearchParams {
+  return toSearchParams({ ...fields, vue: view === "map" ? "carte" : undefined });
+}
+
+function startOfDay(day: Date) {
+  const start = new Date(day);
+  start.setHours(0, 0, 0, 0);
+  return start;
 }
 
 function endOfDay(day: Date) {
@@ -70,25 +82,38 @@ function daysRange(from: string | undefined, to: string | undefined) {
   return { from: first?.toISOString(), to: last && endOfDay(last).toISOString() };
 }
 
+function searchFilters({ q, category, from, to }: HomeFilters, now: Date) {
+  const tonight = category === TONIGHT ? tonightRange(now) : undefined;
+  const days = tonight ?? daysRange(from, to);
+  return { q, from: days.from, to: days.to, category: tonight ? undefined : category };
+}
+
 export function eventsQuery(
-  { category, from, to, sort, ...search }: HomeFilters,
+  { city, sort, ...search }: HomeFilters,
   now: Date,
   page: number,
   position?: Position,
 ) {
-  const tonight = category === TONIGHT ? tonightRange(now) : undefined;
-  const days = tonight ?? daysRange(from, to);
+  const { q, ...range } = searchFilters(search, now);
   const near = sort === "distance" ? position : undefined;
   return toSearchParams({
-    ...search,
-    from: days.from,
-    to: days.to,
-    category: tonight ? undefined : category,
+    q,
+    city,
+    ...range,
     sort: near && sort,
     lat: near && String(near.lat),
     lng: near && String(near.lng),
     page: String(page),
     pageSize: String(PAGE_SIZE),
+  }).toString();
+}
+
+export function mapQuery(search: HomeFilters, now: Date, bbox: string) {
+  const { from, ...filters } = searchFilters(search, now);
+  return toSearchParams({
+    bbox,
+    ...filters,
+    from: from ?? startOfDay(now).toISOString(),
   }).toString();
 }
 

@@ -30,6 +30,17 @@ describe("POST /api/auth/sign-up/email", () => {
     });
   });
 
+  test("a name over 100 characters is rejected with 400", async () => {
+    const res = await post("/api/auth/sign-up/email", {
+      ...user,
+      name: "a".repeat(101),
+      email: "long-name@example.com",
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ details: { name: expect.any(Array) } });
+  });
+
   test("an email already in use is rejected with 422", async () => {
     const account = { ...user, email: "taken@example.com" };
     await signUp(account);
