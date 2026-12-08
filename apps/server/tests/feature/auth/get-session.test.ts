@@ -29,6 +29,6 @@ describe("GET /api/auth/get-session", () => {
     const cookie = "better-auth.session_token=forged.token";
 
     expect((await get("/api/auth/get-session", cookie)).status).toBe(401);
-    expect((await get("/trpc/privateData", cookie)).status).toBe(401);
+    expect((await get("/me/favorites", cookie)).status).toBe(401);
   });
 });
