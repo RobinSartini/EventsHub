@@ -1,5 +1,6 @@
 import prisma from "@EventsHub/db";
 
+import { formatEventDate } from "@/lib/event-date";
 import { sendMail } from "@/mail/transport";
 
 type ConfirmedRegistration = {
@@ -7,12 +8,6 @@ type ConfirmedRegistration = {
   userId: string;
   event: { name: string; startDate: Date; location: string; city: string };
 };
-
-const dateFormat = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "full",
-  timeStyle: "short",
-  timeZone: "Europe/Paris",
-});
 
 export async function sendRegistrationConfirmation({ id, userId, event }: ConfirmedRegistration) {
   const user = await prisma.user.findUnique({
@@ -30,7 +25,7 @@ export async function sendRegistrationConfirmation({ id, userId, event }: Confir
       `Bonjour ${user.name},`,
       "",
       `Votre inscription à « ${event.name} » est confirmée.`,
-      `Quand : ${dateFormat.format(event.startDate)}`,
+      `Quand : ${formatEventDate(event.startDate)}`,
       `Où : ${event.location}, ${event.city}`,
       `Numéro de billet : ${id}`,
       "",
