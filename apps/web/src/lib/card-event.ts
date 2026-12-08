@@ -1,4 +1,5 @@
 import type { ApiEvent } from "./events-api";
+import { formatPlace } from "./format-place";
 
 export type EventCardEvent = {
   id: string;
@@ -11,6 +12,5 @@ export type EventCardEvent = {
 };
 
 export function toCardEvent({ location, city, distanceKm, ...event }: ApiEvent): EventCardEvent {
-  const place = location === city ? location : [location, city].filter(Boolean).join(", ");
-  return { ...event, location: place || undefined, distanceKm: distanceKm ?? undefined };
+  return { ...event, location: formatPlace(location, city), distanceKm: distanceKm ?? undefined };
 }

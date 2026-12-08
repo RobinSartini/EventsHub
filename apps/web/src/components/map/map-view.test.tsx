@@ -62,6 +62,7 @@ describe("MapView", () => {
       events: Array.from({ length: 500 }, (_, index) => ({
         id: String(index),
         name: `Concert ${index}`,
+        organizerId: "o1",
         startDate: "2026-12-05T20:00:00Z",
         latitude: 44.93,
         longitude: 4.89,
@@ -81,6 +82,7 @@ describe("MapView", () => {
         {
           id: "1",
           name: "Concert au Cargo",
+          organizerId: "o1",
           startDate: "2026-12-05T20:00:00Z",
           latitude: 44.93,
           longitude: 4.89,
@@ -88,6 +90,7 @@ describe("MapView", () => {
         {
           id: "2",
           name: "Atelier sans adresse",
+          organizerId: "o1",
           startDate: "2026-12-06T20:00:00Z",
           latitude: null,
           longitude: null,
