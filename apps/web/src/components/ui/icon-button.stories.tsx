@@ -32,3 +32,8 @@ export const Ghost: Story = {
   name: "Discret",
   args: { "aria-label": "Effacer la recherche", variant: "ghost", children: <XIcon /> },
 };
+
+export const Surface: Story = {
+  name: "Surface",
+  args: { "aria-label": "Fermer", variant: "surface", children: <XIcon /> },
+};
