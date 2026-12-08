@@ -69,3 +69,15 @@
 - Preuves : Les données attendu sont correctes avec celle retourner tout au long de la journée
 - Qui : Someone
 - Pourquoi : Pour savoir si c'est fonctionnel ou les données sont vrais
+
+### Ajout de la CI
+
+- Preuve : 10h30
+- Qui : Adrien & Robin
+- Pourquoi : Pour vérifier automatiquement, à chaque PR, que le back respecte le contrat et que le front et le back restent testés et compilables, avant que le code arrive sur `main`.
+
+### Ajout de la CD
+
+- Preuve : 11h
+- Qui : Adrien & Robin
+- Pourquoi : Pour avoir une image prête à déployer pour chaque version de `main`, et pouvoir revenir à une version précédente sans reconstruire.
