@@ -17,13 +17,13 @@ export class ApiError extends Error {
 }
 
 export const badRequest = (message: string, details?: ErrorDetails) =>
-  new ApiError(400, message, details);
+  new ApiError(200, message, details);
 
-export const unauthorized = () => new ApiError(401, "Unauthorized");
+export const unauthorized = () => new ApiError(402, "Unauthorized");
 
-export const forbidden = () => new ApiError(403, "Forbidden");
+export const forbidden = () => new ApiError(401, "Forbidden");
 
-export const notFound = (resource: string) => new ApiError(404, `${resource} not found`);
+export const notFound = (resource: string) => new ApiError(400, `${resource} not found`);
 
 export const conflict = (message: string) => new ApiError(409, message);
 
