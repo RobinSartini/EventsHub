@@ -38,11 +38,10 @@ function Calendar({ className, ...props }: DayPickerProps) {
           "hover:bg-muted size-10 cursor-pointer rounded-full font-bold disabled:cursor-not-allowed",
         ),
         selected:
-          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary",
+          "[&:not(.range-middle)>button]:bg-primary [&:not(.range-middle)>button]:text-primary-foreground [&:not(.range-middle)>button]:hover:bg-primary",
         range_start: "bg-primary/15 rounded-l-full",
         range_end: "bg-primary/15 rounded-r-full",
-        range_middle:
-          "bg-primary/15 [&>button]:bg-transparent! [&>button]:text-foreground! [&>button]:hover:bg-muted!",
+        range_middle: "range-middle bg-primary/15 first:rounded-l-full last:rounded-r-full",
         today: "[&>button]:text-signal-text [&>button]:font-extrabold",
         outside: "text-muted-foreground opacity-50",
         disabled: "text-muted-foreground opacity-40",

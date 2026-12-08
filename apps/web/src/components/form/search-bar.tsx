@@ -101,6 +101,7 @@ function DateField({ defaultFrom, defaultTo }: Readonly<DateFieldProps>) {
           align="start"
           sideOffset={8}
           collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }}
+          collisionPadding={16}
           className="z-50"
         >
           <Popover.Popup className="bg-card shadow-float ease-signature flex origin-(--transform-origin) flex-col gap-2 rounded-[26px] p-3 transition-[opacity,scale] duration-200 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
@@ -161,7 +162,7 @@ function TextField({ config, defaultValue }: Readonly<TextFieldProps>) {
         variant="ghost"
         aria-label={config.clearLabel}
         onClick={clear}
-        className="text-muted-foreground hover:text-foreground mr-2 mb-1 size-7 shrink-0 group-has-[input:placeholder-shown]/text:hidden"
+        className="text-muted-foreground hover:text-foreground relative mr-2 mb-1 size-7 shrink-0 group-has-[input:placeholder-shown]/text:hidden after:absolute after:-inset-2"
       >
         <XIcon className="size-3.5" strokeWidth={2.5} />
       </IconButton>
