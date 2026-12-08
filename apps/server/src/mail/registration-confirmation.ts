@@ -1,13 +1,9 @@
 import prisma from "@EventsHub/db";
 
+import type { ConfirmedRegistration } from "@/types/registrations";
+
 import { formatEventDate } from "@/lib/event-date";
 import { sendMail } from "@/mail/transport";
-
-type ConfirmedRegistration = {
-  id: string;
-  userId: string;
-  event: { name: string; startDate: Date; location: string; city: string };
-};
 
 export async function sendRegistrationConfirmation({ id, userId, event }: ConfirmedRegistration) {
   const user = await prisma.user.findUnique({

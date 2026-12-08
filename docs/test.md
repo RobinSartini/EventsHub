@@ -44,10 +44,6 @@ Vitest avec jsdom et Testing Library (`apps/web/vitest.config.ts`).
 - `src/__tests__/` : un fichier par parcours ou user story (authentification, liste, recherche, filtres, administration). Les appels à l'API sont simulés.
 - À côté des composants (`src/components/**/*.test.tsx`) : le comportement de chaque composant du design system.
 
-## `packages/api`
-
-Pas de tests : les anciens tests tRPC en échec attendu (`it.fails`) ont été supprimés dans [#112](https://github.com/RobinSartini/EventsHub/pull/112), car ce qu'ils décrivaient est implémenté et testé dans `apps/server`.
-
 ## App iOS (`apps/native`)
 
 Tests XCTest dans `apps/native/Tests`, lancés depuis Xcode (⌘U) sur le projet généré par `xcodegen generate`. Ils ne font pas partie de `bun run test`.

@@ -2,7 +2,7 @@ import prisma from "@EventsHub/db";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { post, signInAs } from "@tests/helpers";
-import { qrToken } from "@/routes/tickets/qr-token";
+import { qrToken } from "@/lib/qr-token";
 
 import { ticketOf } from "@tests/feature/tickets/fixtures";
 

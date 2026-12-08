@@ -10,7 +10,6 @@ This is a monorepo with the following structure:
 
 - **`apps/server/`** - Backend server (Hono)
 
-- **`packages/api/`** - Shared API logic and types
 - **`packages/auth/`** - Authentication logic and utilities
 - **`packages/db/`** - Database schema and utilities
 - **`packages/env/`** - Shared environment variables and validation
@@ -38,8 +37,8 @@ Database schema is located in `packages/db/prisma/schema.prisma`
 
 ## API Structure
 
-- tRPC routers are in `packages/api/src/routers/`
-- Client-side tRPC utils are in `apps/web/src/utils/trpc.ts`
+- The API contract is `contrat/openapi.yaml` (OpenAPI 3.0)
+- Server routes, controllers and services are in `apps/server/src/routes/`, `controllers/` and `services/`
 
 ## Authentication
 

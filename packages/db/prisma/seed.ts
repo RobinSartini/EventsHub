@@ -14,11 +14,11 @@ const categories = [
 ];
 
 const cities = [
-  { city: "Valence", location: "Le Cargo" },
-  { city: "Lyon", location: "Halle Tony Garnier" },
-  { city: "Grenoble", location: "Palais des Sports" },
-  { city: "Paris", location: "La Cigale" },
-  { city: "Marseille", location: "Le Dôme" },
+  { city: "Valence", location: "Le Cargo", latitude: 44.9334, longitude: 4.8924 },
+  { city: "Lyon", location: "Halle Tony Garnier", latitude: 45.7323, longitude: 4.8233 },
+  { city: "Grenoble", location: "Palais des Sports", latitude: 45.1868, longitude: 5.7396 },
+  { city: "Paris", location: "La Cigale", latitude: 48.8823, longitude: 2.3404 },
+  { city: "Marseille", location: "Le Dôme", latitude: 43.3045, longitude: 5.3958 },
 ];
 
 const titles = ["Concert", "Tournoi", "Pièce", "Atelier créatif", "Festival", "Soirée jazz"];
@@ -44,6 +44,7 @@ const day = 24 * 60 * 60 * 1000;
 await prisma.event.createMany({
   data: Array.from({ length: 30 }, (_, i) => {
     const place = cities[i % cities.length]!;
+    const offset = Math.floor(i / cities.length) * 0.003;
     return {
       name: `${titles[i % titles.length]} #${i + 1}`,
       description: `Événement de démonstration n°${i + 1} à ${place.city}.`,
@@ -52,6 +53,8 @@ await prisma.event.createMany({
       startDate: new Date(now + (i + 1) * 2 * day),
       location: place.location,
       city: place.city,
+      latitude: place.latitude + offset,
+      longitude: place.longitude + offset,
       capacity: 50 + (i % 5) * 50,
       priceCents: (i % 4) * 1000,
       isAccessible: i % 2 === 0,

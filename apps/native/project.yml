@@ -1,6 +1,7 @@
 name: EventsHub
 options:
   bundleIdPrefix: com.sugow.eventshub
+  developmentLanguage: fr
   deploymentTarget:
     iOS: "27.0"
 configFiles:
