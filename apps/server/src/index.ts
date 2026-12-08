@@ -10,6 +10,7 @@ import { adminEventRoutes } from "@/routes/admin/events";
 import { geocodeRoutes } from "@/routes/geocode";
 import { authRoutes } from "@/routes/auth";
 import { registrationRoutes } from "@/routes/registrations";
+import { ticketRoutes } from "@/routes/tickets";
 import { categoryRoutes } from "@/routes/categories";
 import { cityRoutes } from "@/routes/cities";
 import { eventRoutes } from "@/routes/events";
@@ -44,6 +45,7 @@ app.route("/categories", categoryRoutes);
 app.route("/cities", cityRoutes);
 app.route("/users", userRoutes);
 app.route("/", registrationRoutes);
+app.route("/tickets", ticketRoutes);
 app.route("/admin/events", adminEventRoutes);
 app.route("/me/favorites", favoriteRoutes);
 
