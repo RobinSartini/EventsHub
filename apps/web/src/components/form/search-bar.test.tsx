@@ -63,7 +63,7 @@ describe("SearchBar", () => {
     expect(onSearch).toHaveBeenCalledExactlyOnceWith({ from: "2026-12-05" });
   });
 
-  it("choisit une période et l'affiche du premier au dernier jour", async () => {
+  it("choisit une période du premier au dernier jour", async () => {
     const { onSearch } = renderSearchBar();
 
     await userEvent.click(screen.getByRole("button", { name: /Quand/ }));

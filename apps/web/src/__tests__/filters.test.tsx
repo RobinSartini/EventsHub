@@ -215,14 +215,9 @@ describe("US-06 – Filtrer par catégorie, dates et ville", () => {
       Reflect.deleteProperty(navigator, "geolocation");
     });
 
-    it("should sort events around the user's position and show their distance", async () => {
+    it("should sort events around the user's position", async () => {
       stubPosition("granted");
-      const fetchMock = stubApi({
-        events: [
-          { ...parisJazzEvents[0], location: "Duc des Lombards", distanceKm: 2.4 },
-          { ...parisJazzEvents[1], location: "Sunset", distanceKm: null },
-        ],
-      });
+      const fetchMock = stubFetch();
       const { user } = renderHome();
 
       await sortBy(user, "Distance");
@@ -234,6 +229,20 @@ describe("US-06 – Filtrer par catégorie, dates et ville", () => {
         expect(url).toContain("lng=4.89");
       });
       expect(screen.getByText("Triés par distance")).toBeInTheDocument();
+    });
+
+    it("should show the distance only for events that have one", async () => {
+      stubPosition("granted");
+      stubApi({
+        events: [
+          { ...parisJazzEvents[0], location: "Duc des Lombards", distanceKm: 2.4 },
+          { ...parisJazzEvents[1], location: "Sunset", distanceKm: null },
+        ],
+      });
+      const { user } = renderHome();
+
+      await sortBy(user, "Distance");
+
       expect(await screen.findByText(/^Duc des Lombards - 2,4\skm$/)).toBeInTheDocument();
       expect(screen.getByText("Sunset")).toBeInTheDocument();
     });
