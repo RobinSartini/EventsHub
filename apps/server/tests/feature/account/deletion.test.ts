@@ -117,6 +117,23 @@ describe("POST /me/deletion", () => {
     expect(deleteUser).not.toHaveBeenCalled();
   });
 
+  test("after 5 wrong passwords, even the right one is refused with 429 for 15 minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { cookie } = await signInAs("user");
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const res = await post("/me/deletion", { password: "wrongpassword" }, cookie);
+      expect(res.status).toBe(400);
+    }
+
+    const blocked = await post("/me/deletion", { password: user.password }, cookie);
+    vi.setSystemTime(Date.now() + 15 * 60 * 1000);
+    const allowed = await post("/me/deletion", { password: user.password }, cookie);
+
+    expect(blocked.status).toBe(429);
+    expect(allowed.status).toBe(204);
+    expect(deleteUser).toHaveBeenCalledTimes(1);
+  });
+
   test("a missing password is refused with 400", async () => {
     const { cookie } = await signInAs("user");
 

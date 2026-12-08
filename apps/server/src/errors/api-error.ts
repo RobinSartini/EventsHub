@@ -27,6 +27,8 @@ export const notFound = (resource: string) => new ApiError(404, `${resource} not
 
 export const conflict = (message: string) => new ApiError(409, message);
 
+export const tooManyRequests = () => new ApiError(429, "Too many attempts");
+
 export function validationError(message: string, error: z.ZodError) {
   const { formErrors, fieldErrors } = z.flattenError(error);
   return badRequest(message, {

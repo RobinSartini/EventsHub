@@ -1,17 +1,30 @@
 import { auth } from "@EventsHub/auth";
 import prisma from "@EventsHub/db";
 
-import { badRequest, conflict, unauthorized } from "@/errors";
+import { badRequest, conflict, tooManyRequests, unauthorized } from "@/errors";
 import { stripeRequest } from "@/lib/stripe";
 
+const MAX_FAILED_ATTEMPTS = 5;
+const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const failedAttempts = new Map<string, number[]>();
+
 async function assertPassword(userId: string, password: string) {
+  const now = Date.now();
+  const recent = (failedAttempts.get(userId) ?? []).filter(
+    (time) => now - time < ATTEMPT_WINDOW_MS,
+  );
+  if (recent.length >= MAX_FAILED_ATTEMPTS) {
+    throw tooManyRequests();
+  }
   const context = await auth.$context;
   const account = await context.internalAdapter.findCredentialAccount(userId);
   const valid =
     account?.password && (await context.password.verify({ hash: account.password, password }));
   if (!valid) {
+    failedAttempts.set(userId, [...recent, now]);
     throw badRequest("Invalid password");
   }
+  failedAttempts.delete(userId);
 }
 
 async function assertNothingUpcoming(userId: string) {
