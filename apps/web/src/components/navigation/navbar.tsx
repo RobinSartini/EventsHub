@@ -35,6 +35,8 @@ const menuItem =
 const burgerLine =
   "ease-signature absolute h-0.5 w-[18px] rounded-full bg-current transition-[translate,rotate,opacity] duration-300";
 
+const profileTapArea = "relative after:absolute after:-inset-y-1.5 after:-right-2 after:-left-1";
+
 function BurgerIcon() {
   return (
     <span aria-hidden="true" className="relative grid size-5 place-items-center">
@@ -71,14 +73,14 @@ function AccountMenu({
   return (
     <div
       ref={pill}
-      className="hover:shadow-raised has-[[data-popup-open]]:shadow-raised flex items-center gap-1 justify-self-end rounded-full border p-1 pl-2 transition-shadow duration-300"
+      className="hover:shadow-raised has-[[data-popup-open]]:shadow-raised flex items-center gap-2 justify-self-end rounded-full border p-1 pl-2 transition-shadow duration-300"
     >
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Menu"
           className={cn(
             focusRing,
-            "group/burger hover:text-primary data-popup-open:text-primary grid size-8 place-items-center rounded-full transition-colors",
+            "group/burger hover:text-primary data-popup-open:text-primary relative grid size-8 place-items-center rounded-full transition-colors after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2",
           )}
         >
           <BurgerIcon />
@@ -104,13 +106,14 @@ function AccountMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {user ? (
-        <Avatar name={user.name} href="/profile" size="sm" />
+        <Avatar name={user.name} href="/profile" size="sm" className={profileTapArea} />
       ) : (
         <Link
           to="/login"
           aria-label="Se connecter"
           className={cn(
             focusRing,
+            profileTapArea,
             "bg-primary text-primary-foreground grid size-8 place-items-center rounded-full",
           )}
         >
