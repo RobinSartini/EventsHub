@@ -39,6 +39,8 @@ export const publicProfileSelect = {
   createdAt: true,
 } as const;
 
+export const notificationPreferencesSelect = { reminderDayBefore: true } as const;
+
 export const profileSelect = { ...userSelect, city: true, publicProfile: true } as const;
 
 export const registrationSelect = {
@@ -64,4 +66,10 @@ export const attendeeSelect = {
   createdAt: true,
   scannedAt: true,
   user: { select: { id: true, name: true, email: true } },
+} as const;
+
+export const reminderSelect = {
+  id: true,
+  user: { select: { name: true, email: true } },
+  event: { select: { name: true, startDate: true, location: true, city: true } },
 } as const;

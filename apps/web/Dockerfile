@@ -11,6 +11,8 @@ RUN bun pm pkg delete scripts.prepare
 RUN if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi
 ARG VITE_SERVER_URL=http://localhost:3000
 ENV VITE_SERVER_URL=${VITE_SERVER_URL}
+ARG VITE_MAPBOX_TOKEN
+ENV VITE_MAPBOX_TOKEN=${VITE_MAPBOX_TOKEN}
 RUN bun run --filter web build
 
 FROM oven/bun:1.3.14-slim AS runner
