@@ -9,14 +9,6 @@ struct HomeView: View {
         _viewModel = State(initialValue: HomeViewModel(api: api))
     }
 
-    private var filteredEvents: [Event] {
-        guard !query.isEmpty else { return viewModel.events }
-        return viewModel.events.filter {
-            $0.name.localizedCaseInsensitiveContains(query)
-                || ($0.location ?? "").localizedCaseInsensitiveContains(query)
-        }
-    }
-
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
@@ -27,7 +19,8 @@ struct HomeView: View {
                             .font(.system(size: 30, weight: .heavy, design: .rounded))
                             .foregroundStyle(Theme.text)
                             .padding(.top, 16)
-                        SearchBar(query: $query).padding(.top, 16)
+                        SearchBar(query: $query, isSearching: viewModel.isLoading && !viewModel.events.isEmpty)
+                            .padding(.top, 16)
                         TonightHeader().padding(.top, 22)
                     }
                     .padding(.horizontal, 20)
@@ -53,7 +46,7 @@ struct HomeView: View {
                 .offset(x: 110, y: -120)
                 .ignoresSafeArea()
         }
-        .task { await viewModel.load() }
+        .task(id: query) { await viewModel.search(query) }
     }
 
     @ViewBuilder
@@ -73,15 +66,17 @@ struct HomeView: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 200)
             .padding(.horizontal, 20)
-        } else if filteredEvents.isEmpty {
-            Text("Aucun événement")
+        } else if viewModel.events.isEmpty {
+            Text(viewModel.emptyMessage)
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 200)
+                .padding(.horizontal, 20)
         } else {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
-                    ForEach(Array(filteredEvents.enumerated()), id: \.element.id) { index, event in
+                    ForEach(Array(viewModel.events.enumerated()), id: \.element.id) { index, event in
                         EventCard(event: event, tone: index)
                     }
                 }
@@ -147,6 +142,7 @@ private struct HomeHeader: View {
 
 private struct SearchBar: View {
     @Binding var query: String
+    let isSearching: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -157,7 +153,12 @@ private struct SearchBar: View {
                 TextField("Concert, atelier, lieu…", text: $query)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                if isSearching {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Recherche en cours")
+                }
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
@@ -353,7 +354,7 @@ private struct FloatingTabBar: View {
 
 #Preview {
     struct Sample: EventsAPI {
-        func fetchEvents() async throws -> [Event] {
+        func fetchEvents(_ query: EventsQuery) async throws -> [Event] {
             [
                 Event(id: "1", name: "Nuit Fluo", organizerId: "org_1", startDate: .now,
                       location: "Valence centre", capacity: 18, status: .published),
