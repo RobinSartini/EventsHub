@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { toCardEvent } from "@/lib/card-event";
+import { fetchCityBounds } from "@/lib/city-bounds";
 import { type ApiEvent, fetchMapEvents } from "@/lib/events-api";
 import { type HomeFilters, mapQuery } from "@/lib/home-search";
 import { toBbox } from "@/lib/map-bounds";
@@ -47,7 +48,17 @@ function MapView({ token, search }: Readonly<MapViewProps>) {
     meta: { silent: true },
   });
   const pins = useMemo(() => toPins(events.data), [events.data]);
-  const status = zoneStatus(events.data, pins);
+  const city = useQuery({
+    queryKey: ["city", search.city],
+    queryFn: ({ signal }) => fetchCityBounds(search.city ?? "", token ?? "", signal),
+    enabled: Boolean(search.city && token),
+    staleTime: Infinity,
+    meta: { silent: true },
+  });
+  const status =
+    city.data === null
+      ? `Ville introuvable sur la carte : ${search.city}`
+      : zoneStatus(events.data, pins);
 
   if (!token) {
     return <p role="alert">La carte n'est pas disponible pour le moment.</p>;
@@ -56,7 +67,12 @@ function MapView({ token, search }: Readonly<MapViewProps>) {
   return (
     <section aria-label="Carte des événements" className="group/zone relative size-full">
       <Suspense fallback={<Skeleton className="size-full rounded-none" />}>
-        <EventMap token={token} events={pins} onAreaChange={(box) => setBbox(toBbox(box))} />
+        <EventMap
+          token={token}
+          events={pins}
+          focus={city.data ?? undefined}
+          onAreaChange={(box) => setBbox(toBbox(box))}
+        />
       </Suspense>
       {events.isError ? (
         <p role="alert" className={notice}>

@@ -29,6 +29,7 @@ export type MapEventPin = EventCardEvent & { latitude: number; longitude: number
 type EventMapProps = {
   token: string;
   events: readonly MapEventPin[];
+  focus?: BoundingBox;
   onAreaChange: (box: BoundingBox) => void;
 };
 
@@ -129,7 +130,7 @@ const SpotMarker = memo(function SpotMarker({ spot, selected, onClick }: SpotMar
   );
 });
 
-export default function EventMap({ token, events, onAreaChange }: Readonly<EventMapProps>) {
+export default function EventMap({ token, events, focus, onAreaChange }: Readonly<EventMapProps>) {
   const { resolvedTheme } = useTheme();
   const mapRef = useRef<MapRef>(null);
   const popupRef = useRef<MapboxPopup>(null);
@@ -145,6 +146,10 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
   const isOpen = selection !== undefined;
 
   useLightPreset(mapRef, resolvedTheme);
+
+  useEffect(() => {
+    if (focus) mapRef.current?.fitBounds(focus, { padding: OVERLAYS });
+  }, [focus]);
   useKeepInView(mapRef, popupRef, selection);
 
   const closeAndRefocus = useCallback(() => {
@@ -185,6 +190,7 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
 
   const onLoad = (event: MapEvent) => {
     event.target.setConfigProperty("basemap", "lightPreset", lightPreset(resolvedTheme));
+    if (focus) event.target.fitBounds(focus, { padding: OVERLAYS, duration: 0 });
     reportArea(event);
   };
 
@@ -207,7 +213,7 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
         ref={mapRef}
         reuseMaps
         mapboxAccessToken={token}
-        initialViewState={START}
+        initialViewState={focus ? { ...START, bounds: focus } : START}
         language="fr"
         locale={FRENCH_CONTROLS}
         mapStyle="mapbox://styles/mapbox/standard"

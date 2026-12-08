@@ -15,14 +15,16 @@ const VALENCE: BoundingBox = [4.8, 44.9, 5, 45];
 vi.mock("./event-map", () => ({
   default: function FakeMap({
     events,
+    focus,
     onAreaChange,
   }: {
     events: MapEventPin[];
+    focus?: BoundingBox;
     onAreaChange: (box: BoundingBox) => void;
   }) {
     useEffect(() => onAreaChange(VALENCE), [onAreaChange]);
     return (
-      <ul>
+      <ul aria-label={focus ? `Cadrée sur ${focus.join(",")}` : "Carte"}>
         {events.map((event) => (
           <li key={event.id}>{event.name}</li>
         ))}
@@ -30,6 +32,15 @@ vi.mock("./event-map", () => ({
     );
   },
 }));
+
+function stubGeocoder(features: unknown[]) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      Promise.resolve(new Response(JSON.stringify(url.includes("mapbox") ? { features } : []))),
+    ),
+  );
+}
 
 function renderMap(search: HomeFilters = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -73,6 +84,26 @@ describe("MapView", () => {
     expect(
       await screen.findByText("Trop d'événements ici : zoomez pour tous les voir"),
     ).toBeInTheDocument();
+  });
+
+  it("se place sur la ville cherchée", async () => {
+    stubGeocoder([
+      { geometry: { coordinates: [4.83, 45.77] }, properties: { bbox: [4.77, 45.7, 4.9, 45.81] } },
+    ]);
+
+    renderMap({ city: "Lyon" });
+
+    expect(
+      await screen.findByRole("list", { name: "Cadrée sur 4.77,45.7,4.9,45.81" }),
+    ).toBeInTheDocument();
+  });
+
+  it("prévient quand la ville est introuvable", async () => {
+    stubGeocoder([]);
+
+    renderMap({ city: "Zzzz" });
+
+    expect(await screen.findByText("Ville introuvable sur la carte : Zzzz")).toBeInTheDocument();
   });
 
   it("écarte les événements sans coordonnées", async () => {
