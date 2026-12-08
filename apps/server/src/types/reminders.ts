@@ -5,3 +5,5 @@ export type ReminderTicket = {
   user: { name: string; email: string };
   event: TicketEvent;
 };
+
+export type ReminderTimer = { reminderTimer?: ReturnType<typeof setInterval> };

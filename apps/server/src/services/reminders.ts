@@ -9,7 +9,7 @@ export async function sendDueReminders(now = new Date()) {
   const tickets = await prisma.ticket.findMany({
     where: {
       reminderSentAt: null,
-      user: { reminderDayBefore: true },
+      user: { status: "active", reminderDayBefore: true },
       event: {
         status: "published",
         startDate: { gt: now, lte: new Date(now.getTime() + DAY_MS) },
@@ -26,8 +26,12 @@ export async function sendDueReminders(now = new Date()) {
     if (claimed.count === 0) {
       continue;
     }
-    await sendEventReminder(ticket).catch((error: unknown) => {
+    await sendEventReminder(ticket).catch(async (error: unknown) => {
       console.error(`Event reminder for ticket ${ticket.id} failed:`, error);
+      await prisma.ticket.updateMany({
+        where: { id: ticket.id, reminderSentAt: now },
+        data: { reminderSentAt: null },
+      });
     });
   }
 }

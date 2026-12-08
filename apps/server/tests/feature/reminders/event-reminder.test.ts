@@ -32,14 +32,14 @@ beforeEach(() => {
 });
 
 describe("event reminders", () => {
-  test("only look for unsent tickets of opted-in users for published events in the next 24 hours", async () => {
+  test("only look for unsent tickets of active opted-in users for published events in the next 24 hours", async () => {
     await sendDueReminders(now);
 
     expect(findTickets).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           reminderSentAt: null,
-          user: { reminderDayBefore: true },
+          user: { status: "active", reminderDayBefore: true },
           event: {
             status: "published",
             startDate: { gt: now, lte: new Date("2027-01-15T20:00:00Z") },
@@ -68,7 +68,7 @@ describe("event reminders", () => {
     expect(send.mock.calls[0]![0].to).toBe("t2@example.com");
   });
 
-  test("log a failed email and keep sending the others", async () => {
+  test("log a failed email, release its ticket for the next run and keep sending the others", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     send.mockRejectedValueOnce(new Error("SMTP down"));
 
@@ -76,6 +76,10 @@ describe("event reminders", () => {
 
     expect(send).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith("Event reminder for ticket t1 failed:", expect.any(Error));
+    expect(claim).toHaveBeenCalledWith({
+      where: { id: "t1", reminderSentAt: now },
+      data: { reminderSentAt: null },
+    });
     log.mockRestore();
   });
 

@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import type { ReminderTimer } from "@/types/reminders";
+
 import { adminEventRoutes } from "@/routes/admin-events";
 import { geocodeRoutes } from "@/routes/geocode";
 import { authRoutes } from "@/routes/auth";
@@ -61,8 +63,10 @@ function runReminders() {
 }
 
 if (import.meta.main) {
+  const timers = globalThis as ReminderTimer;
+  clearInterval(timers.reminderTimer);
   runReminders();
-  setInterval(runReminders, REMINDER_INTERVAL_MS);
+  timers.reminderTimer = setInterval(runReminders, REMINDER_INTERVAL_MS);
 }
 
 export default app;
