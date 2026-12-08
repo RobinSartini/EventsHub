@@ -189,12 +189,15 @@ describe("US-06 – Filtrer par catégorie, dates et ville", () => {
   });
 
   describe("Fenêtre Filtres", () => {
-    function stubPosition(granted: boolean) {
+    function stubPosition(answer: "granted" | "refused" | "silent") {
       const getCurrentPosition = vi.fn(
-        (onSuccess: PositionCallback, onError?: PositionErrorCallback | null) =>
-          granted
-            ? onSuccess({ coords: { latitude: 44.93, longitude: 4.89 } } as GeolocationPosition)
-            : onError?.({ code: 1 } as GeolocationPositionError),
+        (onSuccess: PositionCallback, onError?: PositionErrorCallback | null) => {
+          if (answer === "granted") {
+            onSuccess({ coords: { latitude: 44.93, longitude: 4.89 } } as GeolocationPosition);
+          } else if (answer === "refused") {
+            onError?.({ code: 1 } as GeolocationPositionError);
+          }
+        },
       );
       Object.defineProperty(navigator, "geolocation", {
         value: { getCurrentPosition },
@@ -202,9 +205,9 @@ describe("US-06 – Filtrer par catégorie, dates et ville", () => {
       });
     }
 
-    async function sortByDistance(user: ReturnType<typeof userEvent.setup>) {
+    async function sortBy(user: ReturnType<typeof userEvent.setup>, sort: "Date" | "Distance") {
       await user.click(screen.getByRole("button", { name: /Filtres/ }));
-      await user.click(await screen.findByRole("button", { name: "Distance" }));
+      await user.click(await screen.findByRole("button", { name: sort }));
       await user.click(screen.getByRole("button", { name: "Afficher les résultats" }));
     }
 
@@ -212,12 +215,17 @@ describe("US-06 – Filtrer par catégorie, dates et ville", () => {
       Reflect.deleteProperty(navigator, "geolocation");
     });
 
-    it("should sort events around the user's position", async () => {
-      stubPosition(true);
-      const fetchMock = stubFetch();
+    it("should sort events around the user's position and show their distance", async () => {
+      stubPosition("granted");
+      const fetchMock = stubApi({
+        events: [
+          { ...parisJazzEvents[0], location: "Duc des Lombards", distanceKm: 2.4 },
+          { ...parisJazzEvents[1], location: "Sunset", distanceKm: null },
+        ],
+      });
       const { user } = renderHome();
 
-      await sortByDistance(user);
+      await sortBy(user, "Distance");
 
       await waitFor(() => {
         const url = lastRequestedUrl(fetchMock);
@@ -226,14 +234,41 @@ describe("US-06 – Filtrer par catégorie, dates et ville", () => {
         expect(url).toContain("lng=4.89");
       });
       expect(screen.getByText("Triés par distance")).toBeInTheDocument();
+      expect(await screen.findByText(/^Duc des Lombards - 2,4\skm$/)).toBeInTheDocument();
+      expect(screen.getByText("Sunset")).toBeInTheDocument();
     });
 
-    it("should fall back to date order when the position is refused", async () => {
-      stubPosition(false);
+    it("should list events by date while waiting for the position", async () => {
+      stubPosition("silent");
       const fetchMock = stubFetch();
       const { user } = renderHome();
 
-      await sortByDistance(user);
+      await sortBy(user, "Distance");
+
+      expect(await screen.findByText("Concert Jazz Paris")).toBeInTheDocument();
+      expect(screen.getByText("Recherche de ta position")).toBeInTheDocument();
+      expect(lastRequestedUrl(fetchMock)).not.toContain("sort=");
+    });
+
+    it("should go back to date order when date sort is chosen again", async () => {
+      stubPosition("granted");
+      const fetchMock = stubFetch();
+      const { user } = renderHome();
+
+      await sortBy(user, "Distance");
+      await screen.findByText("Triés par distance");
+      await sortBy(user, "Date");
+
+      expect(await screen.findByText("Triés par date")).toBeInTheDocument();
+      expect(lastRequestedUrl(fetchMock)).not.toContain("sort=");
+    });
+
+    it("should fall back to date order when the position is refused", async () => {
+      stubPosition("refused");
+      const fetchMock = stubFetch();
+      const { user } = renderHome();
+
+      await sortBy(user, "Distance");
 
       expect(await screen.findByText(/position indisponible/i)).toBeInTheDocument();
       await waitFor(() => {

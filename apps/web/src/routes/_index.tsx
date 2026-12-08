@@ -60,14 +60,13 @@ function toCardEvent({ location, city, distanceKm, ...event }: ApiEvent): EventC
   return { ...event, location: place || undefined, distanceKm: distanceKm ?? undefined };
 }
 
-function useHomeEvents(search: HomeFilters, position: Position | undefined, enabled: boolean) {
+function useHomeEvents(search: HomeFilters, position: Position | undefined) {
   const now = new Date();
 
   return useInfiniteQuery({
     queryKey: ["events", eventsQuery(search, now, 1, position)],
     queryFn: ({ pageParam, signal }) =>
       fetchEvents(eventsQuery(search, now, pageParam, position), signal),
-    enabled,
     initialPageParam: 1,
     getNextPageParam: (_last, pages) => nextPage(pages),
     placeholderData: keepPreviousData,
@@ -148,7 +147,7 @@ export default function Home() {
   const [params, setParams] = useSearchParams();
   const search = readHomeSearch(params);
   const nearby = usePosition(search.sort === "distance");
-  const events = useHomeEvents(search, nearby.position, !nearby.pending);
+  const events = useHomeEvents(search, nearby.position);
   const tabs = useCategoryTabs();
 
   const hasFilters = Object.values(search).some(Boolean);
@@ -192,7 +191,7 @@ export default function Home() {
             )}
           </h1>
           <div className="flex items-baseline gap-4">
-            {search.sort && nearby.denied ? (
+            {nearby.denied ? (
               <p role="alert" className="text-signal-text text-sm font-bold">
                 Position indisponible, triés par date
               </p>
