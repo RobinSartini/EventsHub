@@ -6,25 +6,23 @@ Un seul workflow GitHub Actions : [`.github/workflows/ci.yml`](../.github/workfl
 
 Sur chaque pull request et chaque push vers `dev`, `staging` et `main`.
 
-## Job « Lint, Type Check & Build »
+## Jobs
 
-Il tourne sur les PR comme sur les push, dans cet ordre :
+Les jobs s'enchaînent ainsi sur les PR comme sur les push : `lint`, puis `test-back` et `test-front` en parallèle, puis `contract` après `test-back`, puis `build` après `test-front` et `contract`. Un job en échec bloque les suivants.
 
-| Étape                 | Commande                                 | Bloque si                                                                                                          |
-| --------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Installation          | `vp install`                             | le lockfile ne correspond pas                                                                                      |
-| Audit des dépendances | `vp pm audit --level high` (`bun audit`) | une faille haute ou critique n'est pas listée dans `.trivyignore`                                                  |
-| Trivy sur le dépôt    | `trivy fs --scanners secret,misconfig`   | un secret est commité, ou un Dockerfile, le compose ou un workflow a une erreur de configuration haute ou critique |
-| Lint et formatage     | `vp check`                               | un fichier n'est pas formaté ou le lint échoue                                                                     |
-| Types                 | `vp run -r check-types`                  | erreur TypeScript dans un paquet                                                                                   |
-| Build                 | `vp run -r build`                        | un paquet ne compile pas                                                                                           |
-| Tests                 | `vp run -r test`                         | un test échoue                                                                                                     |
+| Job          | Étapes                                                                                                                                                           | Bloque si                                                                                                                                                                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`       | `vp pm audit --level high`, `trivy fs --scanners secret,misconfig`, `redocly lint contrat/openapi.yaml`, `vp check`, `vp run -r check-types`                     | une faille haute ou critique n'est pas listée dans `.trivyignore`, un secret ou une erreur de configuration est commité, le contrat est invalide, un fichier n'est pas formaté ou le lint échoue (front et back), erreur TypeScript                            |
+| `test-back`  | `vp run --filter server test`                                                                                                                                    | un test du back échoue                                                                                                                                                                                                                                         |
+| `test-front` | `vp run --filter web test`                                                                                                                                       | un test du front échoue                                                                                                                                                                                                                                        |
+| `contract`   | [`scripts/contract-test.sh`](../scripts/contract-test.sh) : base PostgreSQL (service), `prisma db push` et seed, démarrage de l'API, Schemathesis sur le contrat | une réponse ne respecte pas le contrat (champ obligatoire absent ou renommé, mauvais type) ou l'API renvoie une 5xx. Le script crée un utilisateur admin pour tester aussi les routes protégées ; `/geocode` est exclu (il appelle Nominatim, une API externe) |
+| `build`      | `vp run -r build`                                                                                                                                                | un paquet ne compile pas                                                                                                                                                                                                                                       |
 
-Les variables d'environnement de ce job sont factices : les tests n'ont besoin ni de base ni de secret.
+Les variables d'environnement de la CI sont factices : seul `contract` utilise une base, créée pour le job.
 
 ## Job « Docker image »
 
-Il tourne seulement sur un push vers `dev`, `staging` ou `main`, après le job précédent, pour `server` et `web` :
+Il tourne seulement sur un push vers `dev`, `staging` ou `main`, après `build`, pour `server`, `web` et `fumadocs` :
 
 1. construit l'image (`linux/amd64`, cache GitHub Actions) ;
 2. la scanne avec Trivy : une faille haute ou critique corrigée en amont bloque la publication ;
@@ -57,6 +55,7 @@ bun run check
 bun run check-types
 bun run build
 bun run test
+./scripts/contract-test.sh  # avec DATABASE_URL et CORS_ORIGIN, et uv installé
 ```
 
 Trivy en local, avec Docker :
