@@ -38,10 +38,13 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - CORS_ORIGIN=http://localhost:3000
       - BETTER_AUTH_URL=http://localhost:3001
+      - SMTP_URL=smtp://mailpit:1025
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     networks:
       - EventsHub-network
 
@@ -62,6 +65,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+    networks:
+      - EventsHub-network
+
+  mailpit:
+    platform: ${DOCKER_PLATFORM:-}
+    image: axllent/mailpit:v1.34.1
+    container_name: EventsHub-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
     restart: unless-stopped
     networks:
       - EventsHub-network

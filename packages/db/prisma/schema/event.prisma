@@ -51,6 +51,7 @@ model Ticket {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
+  @@unique([userId, eventId])
   @@index([eventId])
   @@index([userId])
   @@map("ticket")

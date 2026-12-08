@@ -59,6 +59,7 @@ Variables d'environnement du serveur (`apps/server/.env.example`) :
 | `DATABASE_URL`                           | Connexion PostgreSQL                      |
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | Authentification (secret de 32 car. min.) |
 | `CORS_ORIGIN`                            | Origine autorisée du front                |
+| `SMTP_URL` / `MAIL_FROM`                 | Envoi des emails (Mailpit par défaut)     |
 
 Ces variables sont validées par Zod dans `packages/env` : toute nouvelle variable s'y déclare et s'ajoute au `.env.example` **et** à la section `env` de `.github/workflows/ci.yml`. Ne committez jamais un `.env`.
 
