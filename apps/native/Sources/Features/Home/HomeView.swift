@@ -5,6 +5,7 @@ struct HomeView: View {
     @State private var viewModel: HomeViewModel
     @State private var query = ""
     @State private var showsFilters = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(api: EventsAPI) {
         _viewModel = State(initialValue: HomeViewModel(api: api))
@@ -26,12 +27,12 @@ struct HomeView: View {
                         ) { showsFilters = true }
                         .padding(.top, 16)
                         if !viewModel.filters.isEmpty {
-                            ActiveFiltersBar(filters: viewModel.filters, onChange: apply) {
+                            ActiveFiltersBar(chips: viewModel.dayLabels.chips(for: viewModel.filters), onChange: apply) {
                                 Task { await viewModel.clearFilters() }
                             }
                             .padding(.top, 12)
                         }
-                        TonightHeader().padding(.top, 22)
+                        EventsSectionHeader(title: viewModel.sectionTitle).padding(.top, 22)
                     }
                     .padding(.horizontal, 20)
 
@@ -69,6 +70,10 @@ struct HomeView: View {
         }
         .task(id: query) { await viewModel.search(query) }
         .task { await viewModel.loadFilterOptions() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await viewModel.reloadIfDayChanged() }
+        }
         .sheet(isPresented: $showsFilters) {
             HomeFiltersSheet(filters: viewModel.filters, cities: viewModel.cities, onApply: apply)
         }
@@ -103,10 +108,11 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity, minHeight: 200)
                 .padding(.horizontal, 20)
         } else {
+            let labels = viewModel.dayLabels
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
                     ForEach(Array(viewModel.events.enumerated()), id: \.element.id) { index, event in
-                        EventCard(event: event, tone: index)
+                        EventCard(event: event, timeBadge: labels.timeBadge(for: event.startDate), tone: index)
                     }
                 }
             }
@@ -216,12 +222,14 @@ private struct SearchBar: View {
     }
 }
 
-private struct TonightHeader: View {
+private struct EventsSectionHeader: View {
+    let title: String
+
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             HStack(spacing: 8) {
                 Circle().fill(Theme.accentText).frame(width: 9, height: 9)
-                Text("Ce soir")
+                Text(title)
                     .font(.system(size: 19, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
             }
@@ -237,6 +245,8 @@ private struct TonightHeader: View {
 
 private struct EventCard: View {
     let event: Event
+    /// Heure de l'événement, précédée de sa date s'il n'a pas lieu aujourd'hui.
+    let timeBadge: String
     let tone: Int
     @State private var isFavorite = false
 
@@ -253,7 +263,7 @@ private struct EventCard: View {
                     .frame(width: 130, height: 130)
                     .offset(x: -30, y: 80)
 
-                Text(event.startDate, format: .dateTime.hour().minute())
+                Text(timeBadge)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 11).padding(.vertical, 5)

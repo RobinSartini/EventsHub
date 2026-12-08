@@ -4,30 +4,17 @@ import SwiftUI
 
 /// Filtres actifs de l'accueil : une pastille par filtre (toucher pour le retirer) et « Tout effacer ».
 struct ActiveFiltersBar: View {
-    let filters: EventFilters
+    let chips: [FilterChip]
     let onChange: (EventFilters) -> Void
     let onClear: () -> Void
-
-    private static let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
-
-    private var chips: [(id: String, label: String, remove: (inout EventFilters) -> Void)] {
-        var chips: [(String, String, (inout EventFilters) -> Void)] = []
-        if let category = filters.category { chips.append(("category", category.name, { $0.category = nil })) }
-        if let from = filters.from { chips.append(("from", "Dès le \(from.formatted(Self.day))", { $0.from = nil })) }
-        if let to = filters.to { chips.append(("to", "Jusqu'au \(to.formatted(Self.day))", { $0.to = nil })) }
-        if let city = filters.city { chips.append(("city", city, { $0.city = nil })) }
-        return chips
-    }
 
     var body: some View {
         HStack(spacing: 8) {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    ForEach(chips, id: \.id) { chip in
+                    ForEach(chips) { chip in
                     Button {
-                        var updated = filters
-                        chip.remove(&updated)
-                        onChange(updated)
+                        onChange(chip.remaining)
                     } label: {
                         HStack(spacing: 6) {
                             Text(chip.label)
@@ -80,11 +67,14 @@ struct HomeFiltersSheet: View {
         NavigationStack {
             Form {
                 Section("Dates") {
+                    // Chaque borne est libre : dépasser l'autre la déplace avec elle (`moveFrom`, `moveTo`).
                     OptionalDayPicker(
-                        title: "À partir du", day: $draft.from, range: Date.distantPast...(draft.to ?? .distantFuture)
+                        title: "À partir du", day: Binding(get: { draft.from }, set: { draft.moveFrom(to: $0) }),
+                        initial: min(.now, draft.to ?? .distantFuture)
                     )
                     OptionalDayPicker(
-                        title: "Jusqu'au", day: $draft.to, range: (draft.from ?? .distantPast)...Date.distantFuture
+                        title: "Jusqu'au", day: Binding(get: { draft.to }, set: { draft.moveTo(to: $0) }),
+                        initial: max(.now, draft.from ?? .distantPast)
                     )
                 }
                 Section("Ville") {
@@ -130,19 +120,15 @@ struct HomeFiltersSheet: View {
 private struct OptionalDayPicker: View {
     let title: String
     @Binding var day: Date?
-    let range: ClosedRange<Date>
+    /// Journée proposée quand l'interrupteur est activé.
+    let initial: Date
 
     var body: some View {
-        Toggle(title, isOn: Binding(
-            get: { day != nil },
-            set: { day = $0 ? min(max(.now, range.lowerBound), range.upperBound) : nil }
-        ))
+        Toggle(title, isOn: Binding(get: { day != nil }, set: { day = $0 ? initial : nil }))
         if let day {
-            DatePicker(
-                title, selection: Binding(get: { day }, set: { self.day = $0 }), in: range, displayedComponents: .date
-            )
-            .labelsHidden()
-            .accessibilityLabel(title)
+            DatePicker(title, selection: Binding(get: { day }, set: { self.day = $0 }), displayedComponents: .date)
+                .labelsHidden()
+                .accessibilityLabel(title)
         }
     }
 }
