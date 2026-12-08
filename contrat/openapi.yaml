@@ -148,7 +148,7 @@ paths:
           schema:
             type: integer
             minimum: 0
-            maximum: 2147483647
+            maximum: 1000000
           description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
@@ -1326,13 +1326,13 @@ components:
         capacity:
           type: integer
           minimum: 1
-          maximum: 2147483647
+          maximum: 100000
           nullable: true
           description: Nombre de places ; `null` ou absent pour un nombre illimité.
         priceCents:
           type: integer
           minimum: 0
-          maximum: 2147483647
+          maximum: 1000000
           default: 0
         isAccessible:
           type: boolean
@@ -1379,7 +1379,7 @@ components:
         capacity:
           type: integer
           minimum: 1
-          maximum: 2147483647
+          maximum: 100000
           nullable: true
         status:
           type: string
@@ -1387,7 +1387,7 @@ components:
         priceCents:
           type: integer
           minimum: 0
-          maximum: 2147483647
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
@@ -1432,12 +1432,12 @@ components:
         capacity:
           type: integer
           minimum: 1
-          maximum: 2147483647
+          maximum: 100000
           nullable: true
         priceCents:
           type: integer
           minimum: 0
-          maximum: 2147483647
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
