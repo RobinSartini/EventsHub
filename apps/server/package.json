@@ -23,6 +23,7 @@
     "better-auth": "catalog:",
     "dotenv": "catalog:",
     "hono": "catalog:",
+    "nodemailer": "^10.6.4",
     "zod": "catalog:"
   },
   "devDependencies": {
