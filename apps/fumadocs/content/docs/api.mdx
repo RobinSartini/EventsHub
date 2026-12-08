@@ -42,3 +42,5 @@ Une inscription est un billet (modèle `Ticket`) : son id sert aussi d'id de bil
 | `GET`    | `/tickets/{id}`              | inscrit      | Mon billet avec son QR code  |
 | `GET`    | `/tickets/{id}/pdf`          | inscrit      | Mon billet en PDF            |
 | `POST`   | `/tickets/{id}/scan`         | organisateur | Scanner un billet à l'entrée |
+
+Le QR code d'un billet contient `<id>.<signature>` : la signature est calculée par le serveur, donc connaître l'id d'un billet ne suffit pas à fabriquer un QR valide. Pour scanner, l'organisateur envoie le contenu du QR dans le corps (`{ "code": "..." }`) : un code invalide est refusé (400), comme un billet d'événement annulé (409).
