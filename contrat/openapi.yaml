@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.14.1
+  version: 1.15.1
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -995,6 +995,111 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /events/{id}/registrations:
+    post:
+      summary: M'inscrire à un événement
+      description: >
+        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié accepte des inscriptions.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Inscription créée.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Événement annulé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /registrations/{id}:
+    delete:
+      summary: Me désinscrire
+      description: >
+        Supprime l'inscription de l'utilisateur connecté, ce qui libère sa place. Seul l'inscrit peut
+        supprimer son inscription.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Inscription supprimée.
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'inscription appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Inscription introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /me/registrations:
+    get:
+      summary: Récupérer mes inscriptions
+      description: >
+        Les inscriptions de l'utilisateur connecté, de la plus récente à la plus ancienne, avec leur
+        événement (annulé compris). Sans pagination. Tableau vide s'il n'y en a aucune.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Liste des inscriptions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Registration"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /api/auth/sign-up/email:
     post:
       security: []
@@ -1518,6 +1623,23 @@ components:
         password:
           type: string
           format: password
+
+    Registration:
+      type: object
+      required: [id, eventId, userId, createdAt, event]
+      properties:
+        id:
+          type: string
+          example: "cuid_reg123"
+        eventId:
+          type: string
+        userId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        event:
+          $ref: "#/components/schemas/Event"
 
     Session:
       type: object
