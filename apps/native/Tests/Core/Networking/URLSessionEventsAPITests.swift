@@ -132,6 +132,10 @@ extension Networking {
         #expect(event.capacity == 40)
         #expect(event.remainingSeats == 12)
         #expect(event.status == .cancelled)
+        #expect(event.isAccessible == true)
+        #expect(event.isKidFriendly == false)
+        #expect(event.latitude == 44.93)
+        #expect(event.longitude == 4.89)
     }
 
     @Test func fetchEventPercentEscapesIdAsSinglePathComponent() async throws {
@@ -155,6 +159,23 @@ extension Networking {
         #expect(event.capacity == nil)
         #expect(event.remainingSeats == nil)
         #expect(event.status == nil)
+        #expect(event.isAccessible == nil)
+        #expect(event.isKidFriendly == nil)
+        #expect(event.latitude == nil)
+        #expect(event.longitude == nil)
+    }
+
+    @Test func fetchEventDecodesNullCoordinatesAsNil() async throws {
+        let json = """
+        {"id":"e2","name":"B","organizerId":"o1","startDate":"2026-11-16T10:00:00Z",
+         "isAccessible":false,"isKidFriendly":true,"latitude":null,"longitude":null}
+        """
+        let api = URLSessionEventsAPI(client: makeStubClient(body: json))
+        let event = try await api.fetchEvent(id: "e2")
+        #expect(event.isAccessible == false)
+        #expect(event.isKidFriendly == true)
+        #expect(event.latitude == nil)
+        #expect(event.longitude == nil)
     }
 
     @Test func fetchEventMissingRequiredFieldIsDecodingError() async {
