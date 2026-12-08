@@ -68,6 +68,7 @@ struct HomeView: View {
                 .offset(x: 110, y: -120)
                 .ignoresSafeArea()
         }
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: query) { await viewModel.search(query) }
         .task { await viewModel.loadFilterOptions() }
         .onChange(of: scenePhase) { _, phase in
@@ -158,18 +159,18 @@ private struct HomeHeader: View {
                         }
                 }
                 .accessibilityLabel("Notifications")
-                Menu {
-                    Button("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                        Task { await auth?.signOut() }
+                if let auth {
+                    NavigationLink {
+                        ProfileView(api: URLSessionProfileAPI(), auth: auth)
+                    } label: {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.onPrimary)
+                            .frame(width: 44, height: 44)
+                            .background(Theme.primary, in: Circle())
                     }
-                } label: {
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Theme.onPrimary)
-                        .frame(width: 44, height: 44)
-                        .background(Theme.primary, in: Circle())
+                    .accessibilityLabel("Mon profil")
                 }
-                .accessibilityLabel("Mon profil")
             }
         }
     }
@@ -434,5 +435,6 @@ private struct FloatingTabBar: View {
         }
         func fetchCities() async throws -> [String] { ["Lyon", "Valence"] }
     }
-    return HomeView(api: Sample())
+    return NavigationStack { HomeView(api: Sample()) }
+        .environment(AuthStore(api: URLSessionAuthAPI()))
 }
