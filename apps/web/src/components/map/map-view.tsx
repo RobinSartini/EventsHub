@@ -13,6 +13,7 @@ import type { MapEventPin } from "./event-map";
 const EventMap = lazy(() => import("./event-map"));
 
 const ZONE_FRESHNESS = 60_000;
+const ZONE_LIMIT = 500;
 
 const notice =
   "bg-card shadow-float absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full px-5 py-2.5 text-sm font-bold whitespace-nowrap";
@@ -23,6 +24,13 @@ function toPins(events: readonly ApiEvent[] = []): MapEventPin[] {
       ? []
       : [{ ...toCardEvent(event), latitude: event.latitude, longitude: event.longitude }],
   );
+}
+
+function zoneStatus(events: readonly ApiEvent[] | undefined, pins: readonly MapEventPin[]) {
+  if (events === undefined) return undefined;
+  if (events.length >= ZONE_LIMIT) return "Trop d'événements ici : zoomez pour tous les voir";
+  if (pins.length === 0) return "Aucun événement dans cette zone";
+  return undefined;
 }
 
 type MapViewProps = { token?: string; search: HomeFilters };
@@ -39,7 +47,7 @@ function MapView({ token, search }: Readonly<MapViewProps>) {
     meta: { silent: true },
   });
   const pins = useMemo(() => toPins(events.data), [events.data]);
-  const empty = events.isSuccess && pins.length === 0;
+  const status = zoneStatus(events.data, pins);
 
   if (!token) {
     return <p role="alert">La carte n'est pas disponible pour le moment.</p>;
@@ -57,9 +65,9 @@ function MapView({ token, search }: Readonly<MapViewProps>) {
       ) : (
         <p
           role="status"
-          className={empty ? cn(notice, "group-has-[[data-map-busy]]/zone:invisible") : "sr-only"}
+          className={status ? cn(notice, "group-has-[[data-map-busy]]/zone:invisible") : "sr-only"}
         >
-          {empty ? "Aucun événement dans cette zone" : null}
+          {status}
         </p>
       )}
     </section>

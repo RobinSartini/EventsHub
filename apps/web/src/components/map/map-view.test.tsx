@@ -57,6 +57,24 @@ describe("MapView", () => {
     });
   });
 
+  it("prévient quand la zone contient trop d'événements pour tous les afficher", async () => {
+    stubApi({
+      events: Array.from({ length: 500 }, (_, index) => ({
+        id: String(index),
+        name: `Concert ${index}`,
+        startDate: "2026-12-05T20:00:00Z",
+        latitude: 44.93,
+        longitude: 4.89,
+      })),
+    });
+
+    renderMap();
+
+    expect(
+      await screen.findByText("Trop d'événements ici : zoomez pour tous les voir"),
+    ).toBeInTheDocument();
+  });
+
   it("écarte les événements sans coordonnées", async () => {
     stubApi({
       events: [

@@ -58,6 +58,12 @@ export function writeHomeSearch(fields: HomeFilters, view: HomeView): URLSearchP
   return toSearchParams({ ...fields, vue: view === "map" ? "carte" : undefined });
 }
 
+function startOfDay(day: Date) {
+  const start = new Date(day);
+  start.setHours(0, 0, 0, 0);
+  return start;
+}
+
 function endOfDay(day: Date) {
   const end = new Date(day);
   end.setHours(23, 59, 59, 999);
@@ -103,7 +109,12 @@ export function eventsQuery(
 }
 
 export function mapQuery(search: HomeFilters, now: Date, bbox: string) {
-  return toSearchParams({ bbox, ...searchFilters(search, now) }).toString();
+  const { from, ...filters } = searchFilters(search, now);
+  return toSearchParams({
+    bbox,
+    ...filters,
+    from: from ?? startOfDay(now).toISOString(),
+  }).toString();
 }
 
 type LoadedPage = { events: readonly unknown[]; total: number };

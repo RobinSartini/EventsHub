@@ -96,9 +96,27 @@ describe("eventsQuery", () => {
 
 describe("mapQuery", () => {
   it("demande la zone visible avec les filtres de la recherche", () => {
-    const query = mapQuery(read("q=jazz&category=musique"), today, "4.8,44.9,5,45");
+    const query = new URLSearchParams(
+      mapQuery(read("q=jazz&category=musique"), today, "4.8,44.9,5,45"),
+    );
 
-    expect(decodeURIComponent(query)).toBe("bbox=4.8,44.9,5,45&q=jazz&category=musique");
+    expect([query.get("bbox"), query.get("q"), query.get("category")]).toEqual([
+      "4.8,44.9,5,45",
+      "jazz",
+      "musique",
+    ]);
+  });
+
+  it("écarte les événements passés quand aucune date n'est choisie", () => {
+    const query = new URLSearchParams(mapQuery(read(""), today, "4.8,44.9,5,45"));
+
+    expect(query.get("from")).toBe(today.toISOString());
+  });
+
+  it("garde la date choisie", () => {
+    const query = new URLSearchParams(mapQuery(read("from=2026-12-24"), today, "4.8,44.9,5,45"));
+
+    expect(query.get("from")).toBe(new Date(2026, 11, 24).toISOString());
   });
 
   it("laisse la ville de côté, la zone visible faisant foi", () => {
