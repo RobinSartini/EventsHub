@@ -42,3 +42,5 @@ export type RefreshResponse = {
   tokenType: "Bearer";
   expiresIn: number;
 };
+
+export type AuthHandlerBody = { token?: string; message?: string } | null;

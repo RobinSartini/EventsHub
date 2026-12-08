@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
-import { adminEventRoutes } from "@/routes/admin/events";
+import { adminEventRoutes } from "@/routes/admin-events";
 import { geocodeRoutes } from "@/routes/geocode";
 import { authRoutes } from "@/routes/auth";
 import { categoryRoutes } from "@/routes/categories";
@@ -14,11 +14,12 @@ import { cityRoutes } from "@/routes/cities";
 import { eventRoutes } from "@/routes/events";
 import { favoriteRoutes } from "@/routes/favorites";
 import { userRoutes } from "@/routes/users";
-import { errorHandler } from "@/errors";
+import { errorHandler, notFoundHandler } from "@/errors";
 
 const app = new Hono();
 
 app.onError(errorHandler);
+app.notFound(notFoundHandler);
 
 app.use(logger());
 app.use(

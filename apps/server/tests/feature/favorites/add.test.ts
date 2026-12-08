@@ -33,6 +33,20 @@ describe("POST /me/favorites/:eventId", () => {
     expect(upsert.mock.calls[1]![0]!.update).toEqual({});
   });
 
+  test("two simultaneous adds of the same favorite both answer 204", async () => {
+    const { cookie } = await signInAs("user");
+    upsert.mockRejectedValueOnce(
+      Object.assign(new Error("Unique constraint failed"), {
+        name: "PrismaClientKnownRequestError",
+        code: "P2002",
+      }),
+    );
+
+    const res = await post("/me/favorites/evt_1", undefined, cookie);
+
+    expect(res.status).toBe(204);
+  });
+
   test("an unknown event returns 404", async () => {
     const { cookie } = await signInAs("user");
     findUnique.mockResolvedValue(null);
