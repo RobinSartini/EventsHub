@@ -31,6 +31,14 @@ export const userSelect = {
   updatedAt: true,
 } as const;
 
+export const publicProfileSelect = {
+  id: true,
+  name: true,
+  image: true,
+  city: true,
+  createdAt: true,
+} as const;
+
 export const notificationPreferencesSelect = { reminderDayBefore: true } as const;
 
 export const profileSelect = { ...userSelect, city: true, publicProfile: true } as const;
