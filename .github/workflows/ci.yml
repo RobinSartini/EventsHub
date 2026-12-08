@@ -154,6 +154,28 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.app }}"
           echo "tags=$image:${GITHUB_REF_NAME}-${GITHUB_SHA::7},$image:${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
+      - name: Pick the API URL for this branch
+        id: api
+        env:
+          URL_MAIN: ${{ vars.VITE_SERVER_URL_MAIN }}
+          URL_STAGING: ${{ vars.VITE_SERVER_URL_STAGING }}
+          URL_DEV: ${{ vars.VITE_SERVER_URL_DEV }}
+          URL_DEFAULT: ${{ vars.VITE_SERVER_URL }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main) url="$URL_MAIN" ;;
+            staging) url="$URL_STAGING" ;;
+            dev) url="$URL_DEV" ;;
+            *) url="" ;;
+          esac
+          if [ -z "$url" ] && [ "${{ matrix.app }}" = web ]; then
+            echo "::warning::No API URL variable for branch $GITHUB_REF_NAME, falling back to the default"
+          fi
+          url="${url:-${URL_DEFAULT:-http://localhost:3001}}"
+          url="${url%/}"
+          echo "API URL passed to the ${{ matrix.app }} image build: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -165,7 +187,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: scan:${{ matrix.app }}
-          build-args: VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'http://localhost:3001' }}
+          build-args: VITE_SERVER_URL=${{ steps.api.outputs.url }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
@@ -190,6 +212,6 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          build-args: VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'http://localhost:3001' }}
+          build-args: VITE_SERVER_URL=${{ steps.api.outputs.url }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
