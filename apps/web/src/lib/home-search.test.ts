@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   eventsQuery,
+  mapQuery,
   nextPage,
   readHomeSearch,
   readHomeView,
@@ -90,6 +91,20 @@ describe("eventsQuery", () => {
     const params = query(`category=${TONIGHT}`, new Date(2026, 10, 17, 20, 35));
 
     expect(params.get("from")).toBe(new Date(2026, 10, 17, 20).toISOString());
+  });
+});
+
+describe("mapQuery", () => {
+  it("demande la zone visible avec les filtres de la recherche", () => {
+    const query = mapQuery(read("q=jazz&category=musique"), today, "4.8,44.9,5,45");
+
+    expect(decodeURIComponent(query)).toBe("bbox=4.8,44.9,5,45&q=jazz&category=musique");
+  });
+
+  it("laisse la ville de côté, la zone visible faisant foi", () => {
+    const query = mapQuery(read("city=Lyon"), today, "4.8,44.9,5,45");
+
+    expect(new URLSearchParams(query).has("city")).toBe(false);
   });
 });
 

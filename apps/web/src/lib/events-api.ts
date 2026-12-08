@@ -37,8 +37,8 @@ export async function fetchEvents(query: string, signal?: AbortSignal) {
   return { events, total: Number.isNaN(total) ? events.length : total };
 }
 
-export async function fetchMapEvents(bbox: string, signal?: AbortSignal): Promise<ApiEvent[]> {
-  const response = await get(`/events/map?bbox=${bbox}`, signal);
+export async function fetchMapEvents(query: string, signal?: AbortSignal): Promise<ApiEvent[]> {
+  const response = await get(`/events/map?${query}`, signal);
   return z.array(eventSchema).parse(await response.json());
 }
 

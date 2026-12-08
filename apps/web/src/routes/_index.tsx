@@ -278,7 +278,7 @@ export default function Home() {
         <main className="group/map relative min-h-0 flex-1">
           <h1 className="sr-only">Carte des événements</h1>
           <ViewToggle view={view} onToggle={toggleView} />
-          <MapView token={env.VITE_MAPBOX_TOKEN} />
+          <MapView token={env.VITE_MAPBOX_TOKEN} search={search} />
         </main>
       ) : (
         <>

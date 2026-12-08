@@ -4,6 +4,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toCardEvent } from "@/lib/card-event";
 import { type ApiEvent, fetchMapEvents } from "@/lib/events-api";
+import { type HomeFilters, mapQuery } from "@/lib/home-search";
 import { toBbox } from "@/lib/map-bounds";
 import { cn } from "@/lib/utils";
 
@@ -24,12 +25,15 @@ function toPins(events: readonly ApiEvent[] = []): MapEventPin[] {
   );
 }
 
-function MapView({ token }: Readonly<{ token?: string }>) {
+type MapViewProps = { token?: string; search: HomeFilters };
+
+function MapView({ token, search }: Readonly<MapViewProps>) {
   const [bbox, setBbox] = useState<string>();
+  const query = bbox === undefined ? undefined : mapQuery(search, new Date(), bbox);
   const events = useQuery({
-    queryKey: ["events", "map", bbox],
-    queryFn: ({ signal }) => fetchMapEvents(bbox ?? "", signal),
-    enabled: bbox !== undefined,
+    queryKey: ["events", "map", query],
+    queryFn: ({ signal }) => fetchMapEvents(query ?? "", signal),
+    enabled: query !== undefined,
     staleTime: ZONE_FRESHNESS,
     placeholderData: keepPreviousData,
     meta: { silent: true },

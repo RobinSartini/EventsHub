@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lastEventsUrl, stubApi } from "@/__tests__/stub-api";
+import type { HomeFilters } from "@/lib/home-search";
 import type { BoundingBox } from "@/lib/map-bounds";
 
 import type { MapEventPin } from "./event-map";
@@ -30,11 +31,11 @@ vi.mock("./event-map", () => ({
   },
 }));
 
-function renderMap() {
+function renderMap(search: HomeFilters = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MapView token="pk.test" />
+      <MapView token="pk.test" search={search} />
     </QueryClientProvider>,
   );
 }
@@ -44,13 +45,15 @@ describe("MapView", () => {
     vi.unstubAllGlobals();
   });
 
-  it("demande les événements de la zone visible", async () => {
+  it("demande les événements de la zone visible avec les filtres de la recherche", async () => {
     const fetchMock = stubApi();
 
-    renderMap();
+    renderMap({ category: "musique" });
 
     await waitFor(() => {
-      expect(lastEventsUrl(fetchMock)).toContain("/events/map?bbox=4.8,44.9,5,45");
+      expect(decodeURIComponent(lastEventsUrl(fetchMock) ?? "")).toContain(
+        "/events/map?bbox=4.8,44.9,5,45&category=musique",
+      );
     });
   });
 

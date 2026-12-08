@@ -76,26 +76,34 @@ function daysRange(from: string | undefined, to: string | undefined) {
   return { from: first?.toISOString(), to: last && endOfDay(last).toISOString() };
 }
 
+function searchFilters({ q, category, from, to }: HomeFilters, now: Date) {
+  const tonight = category === TONIGHT ? tonightRange(now) : undefined;
+  const days = tonight ?? daysRange(from, to);
+  return { q, from: days.from, to: days.to, category: tonight ? undefined : category };
+}
+
 export function eventsQuery(
-  { category, from, to, sort, ...search }: HomeFilters,
+  { city, sort, ...search }: HomeFilters,
   now: Date,
   page: number,
   position?: Position,
 ) {
-  const tonight = category === TONIGHT ? tonightRange(now) : undefined;
-  const days = tonight ?? daysRange(from, to);
+  const { q, ...range } = searchFilters(search, now);
   const near = sort === "distance" ? position : undefined;
   return toSearchParams({
-    ...search,
-    from: days.from,
-    to: days.to,
-    category: tonight ? undefined : category,
+    q,
+    city,
+    ...range,
     sort: near && sort,
     lat: near && String(near.lat),
     lng: near && String(near.lng),
     page: String(page),
     pageSize: String(PAGE_SIZE),
   }).toString();
+}
+
+export function mapQuery(search: HomeFilters, now: Date, bbox: string) {
+  return toSearchParams({ bbox, ...searchFilters(search, now) }).toString();
 }
 
 type LoadedPage = { events: readonly unknown[]; total: number };
