@@ -7,9 +7,12 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
 import { adminEventRoutes } from "@/routes/admin/events";
+import { geocodeRoutes } from "@/routes/geocode";
 import { authRoutes } from "@/routes/auth";
 import { categoryRoutes } from "@/routes/categories";
+import { cityRoutes } from "@/routes/cities";
 import { eventRoutes } from "@/routes/events";
+import { favoriteRoutes } from "@/routes/favorites";
 import { userRoutes } from "@/routes/users";
 import { errorHandler } from "@/errors";
 
@@ -30,10 +33,13 @@ app.use(
 );
 
 app.route("/api/auth", authRoutes);
+app.route("/geocode", geocodeRoutes);
 app.route("/events", eventRoutes);
 app.route("/categories", categoryRoutes);
+app.route("/cities", cityRoutes);
 app.route("/users", userRoutes);
 app.route("/admin/events", adminEventRoutes);
+app.route("/me/favorites", favoriteRoutes);
 
 app.use(
   "/trpc/*",

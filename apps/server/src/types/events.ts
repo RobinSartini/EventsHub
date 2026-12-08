@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const dateOrDateTime = z.iso.date().or(z.iso.datetime({ offset: true }));
 const isDateOnly = (value: string) => value.length === 10;
+const booleanFlag = z
+  .enum(["true", "false"])
+  .transform((value) => value === "true")
+  .optional();
 
 export const listEventsQuery = z
   .object({
@@ -22,6 +26,10 @@ export const listEventsQuery = z
     sort: z.enum(["date", "distance"]).default("date"),
     lat: z.coerce.number().min(-90).max(90).optional(),
     lng: z.coerce.number().min(-180).max(180).optional(),
+    radius: z.coerce.number().min(1).max(100).optional(),
+    accessible: booleanFlag,
+    kidFriendly: booleanFlag,
+    maxPriceCents: z.coerce.number().int().min(0).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(12),
   })
@@ -36,9 +44,26 @@ export const listEventsQuery = z
   .refine((query) => query.sort !== "distance" || query.lat !== undefined, {
     message: "sort=distance requires lat and lng",
     path: ["sort"],
+  })
+  .refine((query) => query.radius === undefined || query.lat !== undefined, {
+    message: "radius requires lat and lng",
+    path: ["radius"],
   });
 
 export type ListEventsQuery = z.infer<typeof listEventsQuery>;
+
+const longitude = z.number().min(-180).max(180);
+const latitude = z.number().min(-90).max(90);
+
+export const mapEventsQuery = z.object({
+  bbox: z
+    .string()
+    .transform((value) => value.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN)))
+    .pipe(z.tuple([longitude, latitude, longitude, latitude]))
+    .refine(([minLng, minLat, maxLng, maxLat]) => minLng <= maxLng && minLat <= maxLat, {
+      message: "bbox minimums must not exceed maximums",
+    }),
+});
 
 export type Event = {
   id: string;
@@ -69,6 +94,32 @@ export type Category = {
 };
 
 export const eventStatuses = ["published", "cancelled"] as const;
+
+export const createEventBody = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(5000).nullable().optional(),
+    categoryId: z.string().min(1).nullable().optional(),
+    startDate: z.iso.datetime({ offset: true }),
+    endDate: z.iso.datetime({ offset: true }).nullable().optional(),
+    location: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+    capacity: z.number().int().min(1).nullable().optional(),
+    priceCents: z.number().int().min(0).optional(),
+    isAccessible: z.boolean().optional(),
+    isKidFriendly: z.boolean().optional(),
+  })
+  .strict()
+  .refine((body) => !body.endDate || new Date(body.endDate) >= new Date(body.startDate), {
+    message: "endDate must be after startDate",
+    path: ["endDate"],
+  })
+  .refine((body) => (body.latitude == null) === (body.longitude == null), {
+    message: "latitude and longitude go together",
+    path: ["longitude"],
+  });
 
 export const listAdminEventsQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),

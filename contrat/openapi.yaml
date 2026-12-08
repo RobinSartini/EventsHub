@@ -4,6 +4,42 @@ info:
   version: 1.14.0
 paths:
   /events:
+    post:
+      summary: Créer un événement
+      description: >
+        Crée un événement publié dont l'organisateur est l'utilisateur connecté : il apparaît aussitôt
+        dans `GET /events`. `organizerId` et `status` ne s'envoient pas.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventCreate"
+      responses:
+        "201":
+          description: Événement créé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          description: >
+            Corps invalide : champ obligatoire absent ou vide, champ inconnu, valeur hors bornes,
+            `endDate` avant `startDate`, `latitude` sans `longitude` ou l'inverse, catégorie inconnue.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
     get:
       summary: Récupérer la liste des événements
       description: >
@@ -84,6 +120,31 @@ paths:
             minimum: -180
             maximum: 180
           description: Longitude de l'utilisateur. Toujours avec `lat`.
+        - name: radius
+          in: query
+          schema:
+            type: number
+            minimum: 1
+            maximum: 100
+          description: >
+            Rayon en kilomètres autour de `lat`/`lng` (obligatoires). Garde les événements à `radius` km
+            ou moins ; les événements sans coordonnées sont exclus. Se combine avec les deux tris.
+        - name: accessible
+          in: query
+          schema:
+            type: boolean
+          description: "`true` : seulement les événements accessibles. `false` ou absent : pas de filtre."
+        - name: kidFriendly
+          in: query
+          schema:
+            type: boolean
+          description: "`true` : seulement les événements adaptés aux enfants. `false` ou absent : pas de filtre."
+        - name: maxPriceCents
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
           in: query
@@ -109,11 +170,59 @@ paths:
           description: >
             Paramètres invalides (page, pageSize, date malformée, from après to, `q`, `category` ou `city` de plus de
             100 caractères, `lat` sans `lng`
-            ou l'inverse, `sort=distance` sans position).
+            ou l'inverse, `sort=distance` ou `radius` sans position, `radius` hors de 1 à 100,
+            `accessible` ou `kidFriendly` autre que `true`/`false`, `maxPriceCents` négatif ou non entier).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/map:
+    get:
+      summary: Récupérer les événements d'une zone de la carte
+      description: >
+        Les événements publiés qui ont des coordonnées et se trouvent dans la zone `bbox`, triés par
+        date de début croissante. Au plus 500 événements, sans pagination. Public, sans authentification.
+      security: []
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "2.22,48.81,2.47,48.90"
+          description: >
+            Zone visible de la carte : `minLng,minLat,maxLng,maxLat` (ordre GeoJSON), en degrés.
+            `minLng` ≤ `maxLng` et `minLat` ≤ `maxLat` ; une zone qui traverse l'antiméridien est refusée.
+      responses:
+        "200":
+          description: >
+            Les événements publiés de la zone qui ont des coordonnées, triés par date de début croissante,
+            500 au plus. Tableau vide `[]` si la zone n'en contient aucun.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 500
+                items:
+                  $ref: "#/components/schemas/Event"
+        "400":
+          description: >
+            `bbox` absent, mal formé (pas 4 nombres séparés par des virgules), hors bornes (longitude entre
+            -180 et 180, latitude entre -90 et 90) ou avec un minimum supérieur au maximum. `error` vaut
+            `Invalid query` et `details.bbox` donne la raison.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                success: false
+                status: 400
+                error: Invalid query
+                details:
+                  bbox: [bbox minimums must not exceed maximums]
         "500":
           description: Erreur interne du serveur.
 
@@ -254,6 +363,28 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Category"
+        "500":
+          description: Erreur interne du serveur.
+
+  /cities:
+    get:
+      summary: Récupérer les villes
+      description: >
+        Les villes qui ont au moins un événement publié, sans doublon, triées par ordre alphabétique.
+        Public, sans pagination. Sert à proposer des valeurs pour le filtre `city` de `GET /events`.
+      security: []
+      responses:
+        "200":
+          description: >
+            Noms des villes, triés par ordre alphabétique. Tableau vide `[]` s'il n'y a aucun événement
+            publié, comme les autres listes du contrat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: [Lyon, Paris, Valence]
         "500":
           description: Erreur interne du serveur.
 
@@ -595,6 +726,88 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /me/favorites:
+    get:
+      summary: Récupérer mes favoris
+      description: >
+        Les événements favoris de l'utilisateur connecté, du dernier ajouté au premier, annulés compris
+        (`status` permet de l'afficher). Sans pagination. Tableau vide s'il n'y a aucun favori.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Liste des favoris.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Event"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /me/favorites/{eventId}:
+    post:
+      summary: Ajouter un événement à mes favoris
+      description: >
+        Ajoute l'événement aux favoris de l'utilisateur connecté. Idempotent : ajouter un favori
+        déjà présent ne change rien et répond aussi 204.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: L'événement est dans les favoris.
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+    delete:
+      summary: Retirer un événement de mes favoris
+      description: >
+        Retire l'événement des favoris de l'utilisateur connecté. Idempotent : retirer un favori
+        absent, ou d'un événement supprimé, répond aussi 204.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: L'événement n'est plus dans les favoris.
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /users/{id}/public:
     get:
       summary: Récupérer un profil public
@@ -630,6 +843,53 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: Erreur interne du serveur.
+
+  /geocode:
+    get:
+      summary: Chercher une adresse
+      description: >
+        Cherche une adresse dans OpenStreetMap (Nominatim) pour placer le lieu d'un événement.
+        Réservé aux utilisateurs connectés. Au plus 5 résultats, du plus pertinent au moins pertinent ;
+        tableau vide si rien ne correspond.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 200
+          description: Adresse ou lieu recherché, par exemple « Le Cargo, Valence ».
+      responses:
+        "200":
+          description: Adresses trouvées.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 5
+                items:
+                  $ref: "#/components/schemas/GeocodeResult"
+        "400":
+          description: "`q` absent, de moins de 3 ou de plus de 200 caractères."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: OpenStreetMap ne répond pas ou répond une erreur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /admin/events:
     get:
@@ -1008,6 +1268,68 @@ components:
         slug:
           type: string
           example: musique
+
+    EventCreate:
+      type: object
+      additionalProperties: false
+      required: [name, startDate, location, city]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+        categoryId:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Égale ou postérieure à `startDate`.
+        location:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        latitude:
+          type: number
+          format: float
+          minimum: -90
+          maximum: 90
+          nullable: true
+          description: Toujours avec `longitude`.
+        longitude:
+          type: number
+          format: float
+          minimum: -180
+          maximum: 180
+          nullable: true
+          description: Toujours avec `latitude`.
+        capacity:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Nombre de places ; `null` ou absent pour un nombre illimité.
+        priceCents:
+          type: integer
+          minimum: 0
+          default: 0
+        isAccessible:
+          type: boolean
+          default: false
+        isKidFriendly:
+          type: boolean
+          default: false
 
     EventUpdate:
       type: object
@@ -1430,6 +1752,27 @@ components:
         revokeOtherSessions:
           type: boolean
           default: false
+
+    GeocodeResult:
+      type: object
+      required: [label, latitude, longitude, city]
+      properties:
+        label:
+          type: string
+          example: "Le Cargo, Rue Mozart, Valence, Drôme, France"
+        latitude:
+          type: number
+          format: float
+          example: 44.9334
+        longitude:
+          type: number
+          format: float
+          example: 4.8924
+        city:
+          type: string
+          nullable: true
+          description: Ville, bourg ou village de l'adresse ; `null` si OpenStreetMap n'en donne pas.
+          example: Valence
 
     Error:
       type: object
