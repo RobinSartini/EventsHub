@@ -34,6 +34,12 @@ function zoneStatus(events: readonly ApiEvent[] | undefined, pins: readonly MapE
   return undefined;
 }
 
+function cityStatus(name: string | undefined, city: { data?: unknown; isError: boolean }) {
+  if (city.isError) return `Impossible de placer la carte sur ${name}`;
+  if (city.data === null) return `Ville introuvable sur la carte : ${name}`;
+  return undefined;
+}
+
 type MapViewProps = { token?: string; search: HomeFilters };
 
 function MapView({ token, search }: Readonly<MapViewProps>) {
@@ -55,10 +61,7 @@ function MapView({ token, search }: Readonly<MapViewProps>) {
     staleTime: Infinity,
     meta: { silent: true },
   });
-  const status =
-    city.data === null
-      ? `Ville introuvable sur la carte : ${search.city}`
-      : zoneStatus(events.data, pins);
+  const status = cityStatus(search.city, city) ?? zoneStatus(events.data, pins);
 
   if (!token) {
     return <p role="alert">La carte n'est pas disponible pour le moment.</p>;

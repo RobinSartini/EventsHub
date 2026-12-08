@@ -33,11 +33,15 @@ vi.mock("./event-map", () => ({
   },
 }));
 
-function stubGeocoder(features: unknown[]) {
+function stubGeocoder(features: unknown[], status = 200) {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) =>
-      Promise.resolve(new Response(JSON.stringify(url.includes("mapbox") ? { features } : []))),
+      Promise.resolve(
+        url.includes("mapbox")
+          ? new Response(JSON.stringify({ features }), { status })
+          : new Response("[]"),
+      ),
     ),
   );
 }
@@ -104,6 +108,14 @@ describe("MapView", () => {
     renderMap({ city: "Zzzz" });
 
     expect(await screen.findByText("Ville introuvable sur la carte : Zzzz")).toBeInTheDocument();
+  });
+
+  it("prévient quand la ville n'a pas pu être placée", async () => {
+    stubGeocoder([], 403);
+
+    renderMap({ city: "Lyon" });
+
+    expect(await screen.findByText("Impossible de placer la carte sur Lyon")).toBeInTheDocument();
   });
 
   it("écarte les événements sans coordonnées", async () => {
