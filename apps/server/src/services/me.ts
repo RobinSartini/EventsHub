@@ -1,5 +1,7 @@
 import prisma from "@EventsHub/db";
 
+import type { ProfileUpdateBody } from "@/types/me";
+
 import { unauthorized } from "@/errors";
 import { profileSelect } from "@/services/selects";
 
@@ -24,4 +26,9 @@ export async function show(userId: string) {
     ...user,
     stats: { outingsCount, favoritesCount, upcomingReservationsCount, organizedEventsCount },
   };
+}
+
+export async function update(userId: string, data: ProfileUpdateBody) {
+  await prisma.user.update({ where: { id: userId }, data, select: { id: true } });
+  return show(userId);
 }
