@@ -341,16 +341,20 @@ flowchart LR
 
 Une pull request de démonstration ([#174](https://github.com/RobinSartini/EventsHub/pull/174)) renomme `name` en `title` dans la réponse de `GET /events`, sans toucher au contrat. Elle met même à jour les tests unitaires, comme le ferait un développeur pressé : `lint`, `test-back` et `test-front` passent.
 
-Le job `contract` la bloque, et le bouton de fusion reste grisé :
+Le job `contract` échoue, `build` ne tourne pas, et GitHub refuse la fusion : « Required checks failing ».
 
 <p align="center">
-  <img src="docs/images/preuve-ci-checks.png" alt="La pull request #174 : le job contract est en échec, build est ignoré et la fusion est bloquée" width="720" />
+  <img src="docs/images/preuve-ci-checks-1.png" alt="La pull request #174 : contract en échec, build ignoré, fusion bloquée par les checks obligatoires" width="760" />
 </p>
 
-Le journal du job donne la cause exacte, la réponse ne respecte plus le contrat :
+<p align="center">
+  <img src="docs/images/preuve-ci-checks-2.png" alt="Graphe des jobs : lint, test-front et test-back verts, contract rouge, build et images ignorés" width="760" />
+</p>
+
+Le journal du job donne la cause exacte : la réponse de `GET /events` ne respecte plus le schéma `Event` du contrat.
 
 <p align="center">
-  <img src="docs/images/preuve-ci-contract.png" alt="Journal du job contract : GET /events, Response violates schema, name is a required property" width="720" />
+  <img src="docs/images/preuve-ci-contract.png" alt="Journal du job contract : GET /events, ST108 Response violates schema, name is a required property" width="760" />
 </p>
 
 La pull request a été fermée sans être fusionnée.
