@@ -24,11 +24,14 @@
     "dotenv": "catalog:",
     "hono": "catalog:",
     "nodemailer": "^10.6.4",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@EventsHub/config": "workspace:*",
     "@types/bun": "catalog:",
+    "@types/qrcode": "^1.5.6",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
     "jsdom": "catalog:",
