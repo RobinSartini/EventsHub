@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.17.0
+  version: 1.18.0
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -1040,6 +1040,92 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+    get:
+      summary: Voir les inscrits de mon événement
+      description: >
+        Les inscrits de l'événement, du premier au dernier inscrit, avec leur nom, leur email et le
+        scan de leur billet. Réservé à l'organisateur. Sans pagination.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Liste des inscrits.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attendee"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/{id}/registrations/export:
+    get:
+      summary: Exporter les inscrits en CSV
+      description: >
+        Tous les inscrits de l'événement en CSV (UTF-8 avec BOM, séparateur `,`), en pièce jointe :
+        colonnes `nom`, `email`, `inscrit_le`, `scanne_le` (dates ISO 8601, vide si non scanné).
+        Réservé à l'organisateur.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fichier CSV des inscrits.
+          content:
+            text/csv:
+              schema:
+                type: string
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /registrations/{id}:
     delete:
       summary: Me désinscrire
@@ -1802,6 +1888,32 @@ components:
           format: date-time
         event:
           $ref: "#/components/schemas/Event"
+
+    Attendee:
+      type: object
+      required: [id, createdAt, scannedAt, user]
+      properties:
+        id:
+          type: string
+          description: Id de l'inscription (et du billet).
+        createdAt:
+          type: string
+          format: date-time
+        scannedAt:
+          type: string
+          format: date-time
+          nullable: true
+        user:
+          type: object
+          required: [id, name, email]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+              format: email
 
     Ticket:
       type: object
