@@ -1,17 +1,32 @@
 import SwiftUI
 
+/// Destination de navigation vers la fiche d'un événement.
+struct EventDetailRoute: Hashable {
+    let eventId: String
+}
+
 /// Écran « iOS 1 · Accueil » de la maquette.
 struct HomeView: View {
     @State private var viewModel: HomeViewModel
     @State private var query = ""
     @State private var showsFilters = false
     @Environment(\.scenePhase) private var scenePhase
+    private let api: EventsAPI
 
     init(api: EventsAPI) {
+        self.api = api
         _viewModel = State(initialValue: HomeViewModel(api: api))
     }
 
+    /// La pile de navigation est fournie par l'appelant (`ContentView`), jamais créée ici.
     var body: some View {
+        homeContent
+            .navigationDestination(for: EventDetailRoute.self) { route in
+                EventDetailView(eventId: route.eventId, api: api)
+            }
+    }
+
+    private var homeContent: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -113,7 +128,15 @@ struct HomeView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
                     ForEach(Array(viewModel.events.enumerated()), id: \.element.id) { index, event in
-                        EventCard(event: event, timeBadge: labels.timeBadge(for: event.startDate), tone: index)
+                        NavigationLink(value: EventDetailRoute(eventId: event.id)) {
+                            EventCard(event: event, timeBadge: labels.timeBadge(for: event.startDate), tone: index)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(event.name), \(event.location ?? "Lieu à venir")")
+                        .accessibilityHint("Ouvre la fiche de l'événement")
+                        .overlay(alignment: .topTrailing) {
+                            FavoriteButton().padding(14)
+                        }
                     }
                 }
             }
@@ -249,7 +272,6 @@ private struct EventCard: View {
     /// Heure de l'événement, précédée de sa date s'il n'a pas lieu aujourd'hui.
     let timeBadge: String
     let tone: Int
-    @State private var isFavorite = false
 
     private var cover: Color { tone.isMultiple(of: 2) ? Theme.primary : Theme.accentSoft }
 
@@ -270,17 +292,6 @@ private struct EventCard: View {
                     .padding(.horizontal, 11).padding(.vertical, 5)
                     .background(Theme.surface, in: Capsule())
                     .padding(10)
-
-                Button { isFavorite.toggle() } label: {
-                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.accentText)
-                        .frame(width: 40, height: 40)
-                        .background(Theme.surface, in: Circle())
-                }
-                .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
-                .frame(maxWidth: .infinity, alignment: .topTrailing)
-                .padding(6)
             }
             .frame(height: 150)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 6,
@@ -314,6 +325,22 @@ private struct EventCard: View {
                                    bottomTrailingRadius: 32, topTrailingRadius: 32)
                 .stroke(Theme.border)
         )
+    }
+}
+
+/// Frère du lien de la carte (et non enfant) pour rester atteignable par VoiceOver.
+private struct FavoriteButton: View {
+    @State private var isFavorite = false
+
+    var body: some View {
+        Button { isFavorite.toggle() } label: {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.accentText)
+                .frame(width: 40, height: 40)
+                .background(Theme.surface, in: Circle())
+        }
+        .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
     }
 }
 
@@ -434,6 +461,7 @@ private struct FloatingTabBar: View {
             [EventCategory(id: "c1", name: "Musique", slug: "musique"), EventCategory(id: "c2", name: "Sport", slug: "sport")]
         }
         func fetchCities() async throws -> [String] { ["Lyon", "Valence"] }
+        func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
     }
     return NavigationStack { HomeView(api: Sample()) }
         .environment(AuthStore(api: URLSessionAuthAPI()))

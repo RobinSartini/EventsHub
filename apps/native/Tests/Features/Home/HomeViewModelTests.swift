@@ -8,6 +8,7 @@ private struct MockEventsAPI: EventsAPI {
     func fetchEvents(_ query: EventsQuery) async throws -> [Event] { events }
     func fetchCategories() async throws -> [EventCategory] { [] }
     func fetchCities() async throws -> [String] { [] }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 @MainActor
@@ -46,6 +47,7 @@ private final class ScriptedEventsAPI: EventsAPI, @unchecked Sendable {
 
     func fetchCategories() async throws -> [EventCategory] { [] }
     func fetchCities() async throws -> [String] { [] }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 private let nuitFluo = Event(
@@ -106,6 +108,16 @@ private actor Gate {
     }
 }
 
+/// Compte les appels reçus, à l'abri des accès concurrents.
+private actor Counter {
+    private var value = 0
+
+    func next() -> Int {
+        value += 1
+        return value
+    }
+}
+
 /// API espionne : note chaque requête reçue et répond via `respond`.
 private final class RecordingEventsAPI: EventsAPI, @unchecked Sendable {
     private let lock = NSLock()
@@ -132,6 +144,7 @@ private final class RecordingEventsAPI: EventsAPI, @unchecked Sendable {
 
     func fetchCategories() async throws -> [EventCategory] { try categories.get() }
     func fetchCities() async throws -> [String] { try cities.get() }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 private let afterwork = Event(
@@ -344,6 +357,27 @@ private let afterwork = Event(
 }
 
 @MainActor
+@Test func homeRerunningTheViewTaskWithAnUnchangedQuerySendsNoRequest() async {
+    // Arrange : la liste est chargée, un second appel réseau échouerait et la viderait
+    let calls = Counter()
+    let api = RecordingEventsAPI { _ in
+        if await calls.next() > 1 { throw URLError(.notConnectedToInternet) }
+        return [nuitFluo]
+    }
+    let viewModel = todayViewModel(api, debounce: .seconds(60))
+    await viewModel.search("")
+
+    // Act : retour depuis la fiche, la tâche de la vue repart avec la même saisie
+    await viewModel.search("")
+
+    // Assert : aucune requête, la liste reste en place
+    #expect(api.queries == [todayQuery()])
+    #expect(viewModel.events == [nuitFluo])
+    #expect(viewModel.error == nil)
+    #expect(viewModel.isLoading == false)
+}
+
+@MainActor
 @Test func homeRefreshKeepsTheKeyword() async {
     // Arrange
     let api = RecordingEventsAPI { _ in [afterwork] }
@@ -482,6 +516,7 @@ private func itemsWithoutDates(_ query: EventsQuery?) -> [URLQueryItem]? {
             if isOffline { throw APIError.network }
             return ["Lyon"]
         }
+        func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
     }
     let api = Flaky()
     let viewModel = HomeViewModel(api: api)
