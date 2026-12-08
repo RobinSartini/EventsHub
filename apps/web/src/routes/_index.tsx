@@ -154,7 +154,9 @@ function ViewToggle({ view, onToggle }: Readonly<{ view: HomeView; onToggle: () 
       onClick={onToggle}
       className={cn(
         "bottom-6 left-1/2 z-20 -translate-x-1/2",
-        view === "map" ? "absolute" : "fixed",
+        view === "map"
+          ? "absolute transition-[opacity,visibility] duration-200 motion-reduce:transition-none group-has-[[data-map-busy]]/map:invisible group-has-[[data-map-busy]]/map:opacity-0"
+          : "fixed",
       )}
     >
       {label}
@@ -273,7 +275,7 @@ export default function Home() {
       </div>
 
       {view === "map" ? (
-        <main className="relative min-h-0 flex-1">
+        <main className="group/map relative min-h-0 flex-1">
           <h1 className="sr-only">Carte des événements</h1>
           <ViewToggle view={view} onToggle={toggleView} />
           <MapView token={env.VITE_MAPBOX_TOKEN} />

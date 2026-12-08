@@ -96,7 +96,9 @@ function useKeepInView(
       const box = element.getBoundingClientRect();
       const overflowLeft = Math.min(0, box.left - area.left - OVERLAYS.left);
       const overflowRight = Math.max(0, box.right - area.right + OVERLAYS.right);
-      const overflowTop = Math.min(0, box.top - area.top - OVERLAYS.top);
+      const anchor = map.project([selection.spot.longitude, selection.spot.latitude]);
+      const anchorRoom = anchor.y + OVERLAYS.top - area.height;
+      const overflowTop = Math.min(0, Math.max(box.top - area.top - OVERLAYS.top, anchorRoom));
       if (overflowLeft || overflowRight || overflowTop) {
         map.panBy([overflowLeft + overflowRight, overflowTop]);
       }
@@ -134,6 +136,7 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
   const triggerRef = useRef<HTMLElement | null>(null);
   const [viewport, setViewport] = useState<Viewport>();
   const [selection, setSelection] = useState<Selection>();
+  const [moving, setMoving] = useState(false);
   const clusters = useMemo(() => createClusters(events), [events]);
   const spots = useMemo(
     () => (viewport ? spotsIn(clusters, viewport.box, viewport.zoom) : []),
@@ -199,56 +202,62 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
   };
 
   return (
-    <Map
-      ref={mapRef}
-      reuseMaps
-      mapboxAccessToken={token}
-      initialViewState={START}
-      language="fr"
-      locale={FRENCH_CONTROLS}
-      mapStyle="mapbox://styles/mapbox/standard"
-      config={{ basemap: { lightPreset: lightPreset(resolvedTheme) } }}
-      onLoad={onLoad}
-      onMoveEnd={reportArea}
-      onZoomStart={() => setSelection(undefined)}
-      style={{ width: "100%", height: "100%" }}
-    >
-      <NavigationControl position="top-right" showCompass={false} />
-      {spots.map((spot) => (
-        <SpotMarker
-          key={spot.key}
-          spot={spot}
-          selected={selection?.spot.key === spot.key}
-          onClick={onSpotClick}
-        />
-      ))}
-      {selection ? (
-        <Popup
-          key={selection.spot.key}
-          ref={popupRef}
-          longitude={selection.spot.longitude}
-          latitude={selection.spot.latitude}
-          anchor="bottom"
-          offset={above(selection.spot.offset)}
-          closeButton={false}
-          focusAfterOpen={selection.fromKeyboard}
-          maxWidth="none"
-          className="event-popup"
-          onClose={() => setSelection(undefined)}
-        >
-          <div className="relative">
-            <IconButton
-              variant="surface"
-              aria-label="Fermer"
-              onClick={closeAndRefocus}
-              className="absolute top-3 right-3 z-10"
-            >
-              <XIcon />
-            </IconButton>
-            <EventCard event={selection.spot.pin} variant="framed" className="w-64" />
-          </div>
-        </Popup>
-      ) : null}
-    </Map>
+    <div data-map-busy={moving || isOpen ? "" : undefined} className="size-full">
+      <Map
+        ref={mapRef}
+        reuseMaps
+        mapboxAccessToken={token}
+        initialViewState={START}
+        language="fr"
+        locale={FRENCH_CONTROLS}
+        mapStyle="mapbox://styles/mapbox/standard"
+        config={{ basemap: { lightPreset: lightPreset(resolvedTheme) } }}
+        onLoad={onLoad}
+        onMoveStart={() => setMoving(true)}
+        onMoveEnd={(event) => {
+          setMoving(false);
+          reportArea(event);
+        }}
+        onZoomStart={() => setSelection(undefined)}
+        style={{ width: "100%", height: "100%" }}
+      >
+        <NavigationControl position="top-right" showCompass={false} />
+        {spots.map((spot) => (
+          <SpotMarker
+            key={spot.key}
+            spot={spot}
+            selected={selection?.spot.key === spot.key}
+            onClick={onSpotClick}
+          />
+        ))}
+        {selection ? (
+          <Popup
+            key={selection.spot.key}
+            ref={popupRef}
+            longitude={selection.spot.longitude}
+            latitude={selection.spot.latitude}
+            anchor="bottom"
+            offset={above(selection.spot.offset)}
+            closeButton={false}
+            focusAfterOpen={selection.fromKeyboard}
+            maxWidth="none"
+            className="event-popup"
+            onClose={() => setSelection(undefined)}
+          >
+            <div className="relative">
+              <IconButton
+                variant="surface"
+                aria-label="Fermer"
+                onClick={closeAndRefocus}
+                className="absolute top-3 right-3 z-10"
+              >
+                <XIcon />
+              </IconButton>
+              <EventCard event={selection.spot.pin} variant="framed" className="w-64" />
+            </div>
+          </Popup>
+        ) : null}
+      </Map>
+    </div>
   );
 }

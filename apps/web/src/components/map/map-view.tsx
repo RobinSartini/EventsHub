@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toCardEvent } from "@/lib/card-event";
 import { type ApiEvent, fetchMapEvents } from "@/lib/events-api";
 import { toBbox } from "@/lib/map-bounds";
+import { cn } from "@/lib/utils";
 
 import type { MapEventPin } from "./event-map";
 
@@ -41,7 +42,7 @@ function MapView({ token }: Readonly<{ token?: string }>) {
   }
 
   return (
-    <section aria-label="Carte des événements" className="relative size-full">
+    <section aria-label="Carte des événements" className="group/zone relative size-full">
       <Suspense fallback={<Skeleton className="size-full rounded-none" />}>
         <EventMap token={token} events={pins} onAreaChange={(box) => setBbox(toBbox(box))} />
       </Suspense>
@@ -50,7 +51,10 @@ function MapView({ token }: Readonly<{ token?: string }>) {
           Les événements de cette zone n'ont pas pu être chargés.
         </p>
       ) : (
-        <p role="status" className={empty ? notice : "sr-only"}>
+        <p
+          role="status"
+          className={empty ? cn(notice, "group-has-[[data-map-busy]]/zone:invisible") : "sr-only"}
+        >
           {empty ? "Aucun événement dans cette zone" : null}
         </p>
       )}

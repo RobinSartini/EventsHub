@@ -45,8 +45,12 @@ const blob =
 const meta = "text-muted-foreground text-sm";
 
 const VARIANTS = {
-  plain: { card: "", body: "" },
-  framed: { card: "bg-card shadow-float overflow-hidden", body: "px-4 pb-4" },
+  plain: { card: "", media: "", body: "" },
+  framed: {
+    card: "bg-card shadow-float overflow-hidden",
+    media: "max-h-[min(15rem,28svh)]",
+    body: "px-4 pb-4",
+  },
 };
 
 function Price({ priceCents }: Readonly<{ priceCents: number }>) {
@@ -78,7 +82,9 @@ function EventCard({
         className,
       )}
     >
-      <div className={cn("clip-media relative aspect-[20/19]", theme.media)}>
+      <div
+        className={cn("clip-media relative aspect-[20/19]", theme.media, VARIANTS[variant].media)}
+      >
         <div aria-hidden="true" className={cn(blob, theme.first, layout.first)} />
         <div aria-hidden="true" className={cn(blob, theme.second, layout.second)} />
         {event.status === "cancelled" ? (
