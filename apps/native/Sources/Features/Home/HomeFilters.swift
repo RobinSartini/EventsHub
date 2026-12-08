@@ -20,9 +20,10 @@ struct ActiveFiltersBar: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(chips, id: \.id) { chip in
+        HStack(spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(chips, id: \.id) { chip in
                     Button {
                         var updated = filters
                         chip.remove(&updated)
@@ -39,16 +40,18 @@ struct ActiveFiltersBar: View {
                         .background(Theme.primarySoft, in: Capsule())
                     }
                     .accessibilityLabel("Retirer le filtre \(chip.label)")
+                    }
                 }
-                Button("Tout effacer", action: onClear)
-                    .font(.system(size: 13, weight: .heavy))
-                    .foregroundStyle(Theme.accentText)
-                    .padding(.horizontal, 6)
-                    .frame(height: 34)
-                    .accessibilityLabel("Effacer tous les filtres")
             }
+            .scrollIndicators(.hidden)
+            Button("Tout effacer", action: onClear)
+                .font(.system(size: 13, weight: .heavy))
+                .foregroundStyle(Theme.accentText)
+                .padding(.horizontal, 6)
+                .frame(height: 34)
+                .fixedSize()
+                .accessibilityLabel("Effacer tous les filtres")
         }
-        .scrollIndicators(.hidden)
     }
 }
 
