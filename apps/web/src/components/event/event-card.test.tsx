@@ -31,6 +31,12 @@ describe("EventCard", () => {
     );
   });
 
+  it("ajoute la distance après le lieu", () => {
+    renderCard({ event: { ...NUIT_FLUO, distanceKm: 2.4 } });
+
+    expect(screen.getByText(/^Les Docks, Valence - 2,4\skm$/)).toBeInTheDocument();
+  });
+
   it("affiche le prix par personne", () => {
     renderCard();
 
