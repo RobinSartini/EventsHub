@@ -16,6 +16,7 @@ import { meRoutes } from "@/routes/me";
 import { userRoutes } from "@/routes/users";
 import { errorHandler, notFoundHandler } from "@/errors";
 import { rejectNullBytes } from "@/middleware/reject-null-bytes";
+import { sendDueReminders } from "@/services/reminders";
 
 const app = new Hono();
 
@@ -50,5 +51,18 @@ app.route("/me", meRoutes);
 app.get("/", (c) => {
   return c.text("OK");
 });
+
+const REMINDER_INTERVAL_MS = 15 * 60 * 1000;
+
+function runReminders() {
+  sendDueReminders().catch((error: unknown) => {
+    console.error("Event reminders failed:", error);
+  });
+}
+
+if (import.meta.main) {
+  runReminders();
+  setInterval(runReminders, REMINDER_INTERVAL_MS);
+}
 
 export default app;
