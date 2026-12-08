@@ -23,7 +23,7 @@ import { HomeSearch } from "./components/navigation/home-search";
 import { NavBar } from "./components/navigation/navbar";
 import { Toaster } from "./components/ui/sonner";
 import { authClient } from "./lib/auth-client";
-import { queryClient } from "./utils/trpc";
+import { queryClient } from "./lib/query-client";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
