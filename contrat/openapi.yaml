@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.19.0
+  version: 1.20.0
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -573,6 +573,8 @@ paths:
         application qui permet de créer un compte. Le mot de passe est redemandé pour confirmer.
         C'est un POST et non un DELETE, car un DELETE avec corps n'a pas de sémantique définie en
         OpenAPI 3.0 et certains proxys ou clients suppriment ce corps.
+        Les événements passés que l'utilisateur a organisés sont supprimés avec lui, ainsi que les
+        billets des autres participants à ces événements : ils disparaissent de leurs sorties.
       security:
         - cookieAuth: []
       requestBody:
@@ -600,6 +602,14 @@ paths:
           description: >
             Suppression impossible : l'utilisateur a des billets pour des événements à venir,
             ou organise des événements à venir. Le message d'erreur en donne la raison.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: >
+            Trop de mots de passe incorrects : 5 échecs en 15 minutes bloquent la suppression
+            jusqu'à la fin de cette fenêtre, même avec le bon mot de passe.
           content:
             application/json:
               schema:
@@ -686,6 +696,12 @@ paths:
                   $ref: "#/components/schemas/PaymentMethod"
         "401":
           description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Stripe indisponible.
           content:
             application/json:
               schema:
