@@ -3,7 +3,7 @@ import prisma from "@EventsHub/db";
 import type { ListUsersQuery, UpdateUserBody } from "@/types/users";
 
 import { badRequest, notFound } from "@/errors";
-import { userSelect } from "@/services/selects";
+import { publicProfileSelect, userSelect } from "@/services/selects";
 
 export async function list({ page, pageSize }: ListUsersQuery) {
   const [items, total] = await Promise.all([
@@ -37,4 +37,15 @@ export async function update(adminId: string, id: string, data: UpdateUserBody) 
     await prisma.session.deleteMany({ where: { userId: id } });
   }
   return user;
+}
+
+export async function showPublic(id: string) {
+  const profile = await prisma.user.findFirst({
+    where: { id, status: "active", publicProfile: true },
+    select: publicProfileSelect,
+  });
+  if (!profile) {
+    throw notFound("Profile");
+  }
+  return profile;
 }
