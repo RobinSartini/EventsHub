@@ -77,6 +77,8 @@ describe("POST /events", () => {
     ["a latitude without longitude", { ...body, latitude: 44.9 }, "longitude"],
     ["a zero capacity", { ...body, capacity: 0 }, "capacity"],
     ["a negative price", { ...body, priceCents: -1 }, "priceCents"],
+    ["a capacity over 100,000", { ...body, capacity: 100_001 }, "capacity"],
+    ["a price over 10,000 euros", { ...body, priceCents: 1_000_001 }, "priceCents"],
   ])("%s is rejected", async (_case, invalid, field) => {
     const { cookie } = await signInAs("user");
 

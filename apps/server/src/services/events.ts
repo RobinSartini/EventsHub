@@ -1,8 +1,18 @@
 import prisma from "@EventsHub/db";
 
-import type { Bbox, CreateEventBody, EventWhere, ListEventsQuery, Position } from "@/types/events";
+import type {
+  Bbox,
+  CreateEventBody,
+  EventDates,
+  EventWhere,
+  ListEventsQuery,
+  OrganizerEventBody,
+  Position,
+  UpdateEventBody,
+} from "@/types/events";
 
-import { notFound } from "@/errors";
+import { badRequest, forbidden, notFound } from "@/errors";
+import { remainingSeats } from "@/lib/seats";
 import * as categoryService from "@/services/categories";
 import { eventSelect } from "@/services/selects";
 
@@ -136,14 +146,53 @@ export async function listInArea([minLng, minLat, maxLng, maxLat]: Bbox) {
 }
 
 export async function show(id: string) {
+  const [event, taken] = await Promise.all([
+    prisma.event.findUnique({ where: { id }, select: eventSelect }),
+    prisma.ticket.count({ where: { eventId: id } }),
+  ]);
+  if (!event) {
+    throw notFound("Event");
+  }
+  return { ...event, remainingSeats: remainingSeats(event.capacity, taken) };
+}
+
+export async function findOwn(id: string, userId: string) {
   const event = await prisma.event.findUnique({
     where: { id },
-    select: eventSelect,
+    select: { organizerId: true, startDate: true, endDate: true },
   });
   if (!event) {
     throw notFound("Event");
   }
+  if (event.organizerId !== userId) {
+    throw forbidden();
+  }
   return event;
+}
+
+export async function checkUpdate(data: UpdateEventBody, existing: EventDates) {
+  const start = new Date(data.startDate ?? existing.startDate);
+  const end = data.endDate === undefined ? existing.endDate : data.endDate;
+  if (end && new Date(end) < start) {
+    throw badRequest("endDate must be after startDate");
+  }
+  if (data.categoryId) {
+    await categoryService.assertExists(data.categoryId);
+  }
+}
+
+export async function update(id: string, organizerId: string, data: OrganizerEventBody) {
+  await checkUpdate(data, await findOwn(id, organizerId));
+  return prisma.event.update({ where: { id }, data, select: eventSelect });
+}
+
+export async function cancel(id: string, organizerId: string) {
+  await findOwn(id, organizerId);
+  return prisma.event.update({
+    where: { id },
+    data: { status: "cancelled" },
+    select: eventSelect,
+  });
 }
 
 export async function create(organizerId: string, data: CreateEventBody) {

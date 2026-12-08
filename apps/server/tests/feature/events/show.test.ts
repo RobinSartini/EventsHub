@@ -7,6 +7,7 @@ import { eventSelect } from "@/services/selects";
 import { get, json } from "@tests/helpers";
 
 const findUnique = vi.mocked(prisma.event.findUnique);
+const countTickets = vi.mocked(prisma.ticket.count);
 
 const event = {
   id: "event-1",
@@ -31,6 +32,7 @@ const event = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  countTickets.mockResolvedValue(0);
 });
 
 describe("GET /events/:id", () => {
@@ -45,6 +47,7 @@ describe("GET /events/:id", () => {
       startDate: "2027-01-15T20:00:00.000Z",
       createdAt: "2026-11-01T00:00:00.000Z",
       updatedAt: "2026-11-01T00:00:00.000Z",
+      remainingSeats: 200,
     });
     expect(findUnique).toHaveBeenCalledWith({ where: { id: "event-1" }, select: eventSelect });
   });
@@ -65,5 +68,27 @@ describe("GET /events/:id", () => {
 
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ success: false, status: 404, error: "Event not found" });
+  });
+});
+
+describe("GET /events/:id remaining seats", () => {
+  test("remainingSeats is the capacity minus the registrations", async () => {
+    findUnique.mockResolvedValue(event as never);
+    countTickets.mockResolvedValue(150);
+
+    const res = await get("/events/event-1");
+
+    expect(await json<Event & { remainingSeats: number | null }>(res)).toMatchObject({
+      remainingSeats: 50,
+    });
+    expect(countTickets).toHaveBeenCalledWith({ where: { eventId: "event-1" } });
+  });
+
+  test("an event without capacity has a null remainingSeats", async () => {
+    findUnique.mockResolvedValue({ ...event, capacity: null } as never);
+
+    const res = await get("/events/event-1");
+
+    expect(await res.json()).toMatchObject({ remainingSeats: null });
   });
 });

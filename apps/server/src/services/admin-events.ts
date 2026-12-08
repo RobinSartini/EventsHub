@@ -2,8 +2,8 @@ import prisma from "@EventsHub/db";
 
 import type { ListAdminEventsQuery, UpdateEventBody } from "@/types/events";
 
-import { badRequest, notFound } from "@/errors";
-import * as categoryService from "@/services/categories";
+import { notFound } from "@/errors";
+import * as eventService from "@/services/events";
 import { eventSelect } from "@/services/selects";
 
 async function findEventOr404(id: string) {
@@ -31,16 +31,7 @@ export async function list({ page, pageSize }: ListAdminEventsQuery) {
 }
 
 export async function update(id: string, data: UpdateEventBody) {
-  const existing = await findEventOr404(id);
-
-  const start = new Date(data.startDate ?? existing.startDate);
-  const end = data.endDate === undefined ? existing.endDate : data.endDate;
-  if (end && new Date(end) < start) {
-    throw badRequest("endDate must be after startDate");
-  }
-  if (data.categoryId) {
-    await categoryService.assertExists(data.categoryId);
-  }
+  await eventService.checkUpdate(data, await findEventOr404(id));
 
   return prisma.event.update({
     where: { id },

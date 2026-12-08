@@ -30,3 +30,28 @@ export const userSelect = {
   createdAt: true,
   updatedAt: true,
 } as const;
+
+export const registrationSelect = {
+  id: true,
+  eventId: true,
+  userId: true,
+  createdAt: true,
+  event: { select: eventSelect },
+} as const;
+
+export const ticketSelect = {
+  id: true,
+  eventId: true,
+  userId: true,
+  createdAt: true,
+  scannedAt: true,
+  user: { select: { name: true } },
+  event: { select: eventSelect },
+} as const;
+
+export const attendeeSelect = {
+  id: true,
+  createdAt: true,
+  scannedAt: true,
+  user: { select: { id: true, name: true, email: true } },
+} as const;
