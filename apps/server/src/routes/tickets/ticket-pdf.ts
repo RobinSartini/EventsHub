@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import QRCode from "qrcode";
 
 import { formatEventDate } from "@/lib/event-date";
+import { qrToken } from "@/routes/tickets/qr-token";
 
 const TITLE_MAX_LENGTH = 75;
 
@@ -43,7 +44,7 @@ export async function ticketPdf({ id, user, event }: PrintableTicket) {
     page.drawText(safe(line), { x: 40, y: 440 - index * 20, size: 11, font, maxWidth: 340 });
   });
 
-  const qr = await pdf.embedPng(await QRCode.toBuffer(id, { width: 240, margin: 1 }));
+  const qr = await pdf.embedPng(await QRCode.toBuffer(qrToken(id), { width: 240, margin: 1 }));
   page.drawImage(qr, { x: 90, y: 80, width: 240, height: 240 });
   return pdf.save();
 }
