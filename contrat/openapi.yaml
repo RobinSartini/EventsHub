@@ -641,8 +641,8 @@ paths:
     post:
       summary: M'inscrire à un événement
       description: >
-        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié accepte des inscriptions,
-        une seule fois par utilisateur, et dans la limite de `capacity` (`null` : illimité). Quand deux
+        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié et pas encore commencé
+        accepte des inscriptions, une seule fois par utilisateur, et dans la limite de `capacity` (`null` : illimité). Quand deux
         personnes prennent la dernière place en même temps, une seule inscription réussit.
       security:
         - cookieAuth: []
@@ -672,7 +672,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Événement annulé, complet, ou utilisateur déjà inscrit.
+          description: Événement annulé, déjà commencé, complet, ou utilisateur déjà inscrit.
           content:
             application/json:
               schema:
@@ -917,8 +917,10 @@ paths:
     post:
       summary: Scanner un billet à l'entrée
       description: >
-        Marque le billet comme utilisé. Réservé à l'organisateur de l'événement, qui lit l'id du billet
-        dans son QR code. Un billet ne se scanne qu'une fois.
+        Marque le billet comme utilisé. Réservé à l'organisateur de l'événement. Le QR code contient
+        `<id>.<signature>` : l'organisateur met l'id dans le chemin et tout le contenu du QR dans `code`.
+        La signature est vérifiée avant tout, donc un QR fabriqué à partir du seul id est refusé.
+        Un billet ne se scanne qu'une fois, et jamais pour un événement annulé.
       security:
         - cookieAuth: []
       parameters:
@@ -927,6 +929,18 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: Contenu complet du QR code du billet.
+                  example: "tkt_1.3q2Xb0fJ8mZkqTn1kR5c1yE9wQ7pVb4sX2aL6dHjN0o"
       responses:
         "200":
           description: Billet validé.
@@ -934,6 +948,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ticket"
+        "400":
+          description: Corps invalide, ou `code` qui ne correspond pas au billet (QR falsifié).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Non authentifié.
           content:
@@ -953,7 +973,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Billet déjà scanné.
+          description: Billet déjà scanné, ou événement annulé.
           content:
             application/json:
               schema:
@@ -1440,7 +1460,9 @@ components:
           description: Date du scan à l'entrée ; `null` tant que le billet n'a pas servi.
         qrCode:
           type: string
-          description: QR code du billet en image SVG, sous forme de data URL à mettre dans un `<img src>`.
+          description: >
+            QR code du billet en image SVG, sous forme de data URL à mettre dans un `<img src>`. Il encode
+            `<id>.<signature>`, signé par le serveur.
           example: "data:image/svg+xml;base64,PHN2Zy..."
         event:
           $ref: "#/components/schemas/Event"
