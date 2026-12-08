@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.16.1
+  version: 1.17.0
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -1104,6 +1104,157 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /tickets/{id}:
+    get:
+      summary: Récupérer mon billet
+      description: >
+        Le billet de l'inscription `id` (même id que l'inscription), avec son QR code. Réservé à l'inscrit.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Billet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Le billet appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Billet introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /tickets/{id}/pdf:
+    get:
+      summary: Télécharger mon billet en PDF
+      description: >
+        Le billet en PDF (événement, date, lieu, titulaire, QR code), en pièce jointe. Réservé à l'inscrit.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Billet en PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Le billet appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Billet introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /tickets/{id}/scan:
+    post:
+      summary: Scanner un billet à l'entrée
+      description: >
+        Marque le billet comme utilisé. Réservé à l'organisateur de l'événement. Le QR code contient
+        `<id>.<signature>` : l'organisateur met l'id dans le chemin et tout le contenu du QR dans `code`.
+        La signature est vérifiée avant tout, donc un QR fabriqué à partir du seul id est refusé.
+        Un billet ne se scanne qu'une fois, et jamais pour un événement annulé.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: Contenu complet du QR code du billet.
+                  example: "tkt_1.3q2Xb0fJ8mZkqTn1kR5c1yE9wQ7pVb4sX2aL6dHjN0o"
+      responses:
+        "200":
+          description: Billet validé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          description: Corps invalide, ou `code` qui ne correspond pas au billet (QR falsifié).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Billet introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Billet déjà scanné, ou événement annulé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /api/auth/sign-up/email:
     post:
       security: []
@@ -1649,6 +1800,37 @@ components:
         createdAt:
           type: string
           format: date-time
+        event:
+          $ref: "#/components/schemas/Event"
+
+    Ticket:
+      type: object
+      required: [id, eventId, userId, holderName, createdAt, scannedAt, qrCode, event]
+      properties:
+        id:
+          type: string
+          description: Id du billet, identique à celui de l'inscription.
+        eventId:
+          type: string
+        userId:
+          type: string
+        holderName:
+          type: string
+          description: Nom du titulaire, affiché sur le billet.
+        createdAt:
+          type: string
+          format: date-time
+        scannedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date du scan à l'entrée ; `null` tant que le billet n'a pas servi.
+        qrCode:
+          type: string
+          description: >
+            QR code du billet en image SVG, sous forme de data URL à mettre dans un `<img src>`. Il encode
+            `<id>.<signature>`, signé par le serveur.
+          example: "data:image/svg+xml;base64,PHN2Zy..."
         event:
           $ref: "#/components/schemas/Event"
 
