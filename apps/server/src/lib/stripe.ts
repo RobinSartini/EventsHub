@@ -1,5 +1,7 @@
 import { env } from "@EventsHub/env/server";
 
+import type { StripeErrorBody } from "@/types/payment-methods";
+
 import { ApiError } from "@/errors";
 
 const STRIPE_URL = "https://api.stripe.com/v1";
@@ -32,6 +34,12 @@ export async function stripeRequest<T>(
     return null;
   }
   if (!res?.ok) {
+    const body = (await res?.json().catch(() => undefined)) as StripeErrorBody | undefined;
+    console.error(
+      `Stripe ${method} ${path} failed:`,
+      res?.status ?? "no response",
+      body?.error?.code ?? body?.error?.type ?? "",
+    );
     throw paymentUnavailable();
   }
   return (await res.json()) as T;

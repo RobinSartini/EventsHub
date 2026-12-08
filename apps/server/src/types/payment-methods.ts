@@ -9,7 +9,9 @@ export type StripeCard = {
 
 export type StripeList<T> = { data: T[] };
 
-export type StripeCustomer = { id: string };
+export type StripeCustomer = { id: string; deleted?: boolean };
+
+export type StripeErrorBody = { error?: { code?: string; type?: string } };
 
 export type StripePaymentMethod = { customer: string | null };
 
