@@ -134,6 +134,49 @@ describe("POST /me/payment-methods/setup", () => {
     expect(updateUser).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ["deleted in Stripe", () => ok({ id: "cus_gone", deleted: true })],
+    ["unknown to Stripe", () => new Response(null, { status: 404 })],
+  ])("a customer %s is replaced by a new one", async (_, gone) => {
+    const { id, cookie } = await signInAs("user");
+    customer("cus_gone");
+    const fetchMock = stubStripe((url) =>
+      url.endsWith("/customers/cus_gone")
+        ? gone()
+        : ok(
+            url.endsWith("/customers")
+              ? { id: "cus_new" }
+              : url.endsWith("/ephemeral_keys")
+                ? { secret: "ek" }
+                : { client_secret: "seti" },
+          ),
+    );
+
+    const res = await post("/me/payment-methods/setup", undefined, cookie);
+
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ customerId: "cus_new" });
+    const [, init] = fetchMock.mock.calls.find(([url]) => url.endsWith("/customers"))!;
+    expect(init.headers).toMatchObject({ "Idempotency-Key": `customer-${id}-cus_gone` });
+    expect(updateUser).toHaveBeenCalledWith({
+      where: { id },
+      data: { stripeCustomerId: "cus_new" },
+    });
+  });
+
+  test("a Stripe error is logged with its status and code before the 502", async () => {
+    const { cookie } = await signInAs("user");
+    customer("cus_1");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    stubStripe(() => Response.json({ error: { code: "rate_limit" } }, { status: 429 }));
+
+    const res = await post("/me/payment-methods/setup", undefined, cookie);
+
+    expect(res.status).toBe(502);
+    expect(log).toHaveBeenCalledWith("Stripe GET /customers/cus_1 failed:", 429, "rate_limit");
+    log.mockRestore();
+  });
+
   test("Stripe being down returns 502", async () => {
     const { cookie } = await signInAs("user");
     customer("cus_1");

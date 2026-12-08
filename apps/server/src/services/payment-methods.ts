@@ -23,18 +23,29 @@ async function findCustomerId(userId: string) {
   return user.stripeCustomerId;
 }
 
-async function createCustomer(userId: string) {
+async function createCustomer(userId: string, replacedId: string | null) {
   const customer = await stripeRequest<StripeCustomer>(
     "POST",
     "/customers",
     { "metadata[userId]": userId },
-    { "Idempotency-Key": `customer-${userId}` },
+    { "Idempotency-Key": replacedId ? `customer-${userId}-${replacedId}` : `customer-${userId}` },
   );
   if (!customer) {
     throw paymentUnavailable();
   }
   await prisma.user.update({ where: { id: userId }, data: { stripeCustomerId: customer.id } });
   return customer.id;
+}
+
+async function usableCustomerId(userId: string) {
+  const customerId = await findCustomerId(userId);
+  if (customerId) {
+    const customer = await stripeRequest<StripeCustomer>("GET", `/customers/${customerId}`);
+    if (customer && !customer.deleted) {
+      return customerId;
+    }
+  }
+  return createCustomer(userId, customerId);
 }
 
 export async function list(userId: string) {
@@ -60,7 +71,7 @@ export async function setup(userId: string) {
   if (!env.STRIPE_PUBLISHABLE_KEY) {
     throw paymentUnavailable();
   }
-  const customerId = (await findCustomerId(userId)) ?? (await createCustomer(userId));
+  const customerId = await usableCustomerId(userId);
   const [ephemeralKey, setupIntent] = await Promise.all([
     stripeRequest<StripeSecret>("POST", "/ephemeral_keys", { customer: customerId }),
     stripeRequest<StripeSecret>("POST", "/setup_intents", {
