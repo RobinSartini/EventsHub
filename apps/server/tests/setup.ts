@@ -29,7 +29,7 @@ vi.mock("@EventsHub/db", () => ({
       findUniqueOrThrow: vi.fn(),
     },
     user: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    favorite: { upsert: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
+    favorite: { upsert: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     session: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
