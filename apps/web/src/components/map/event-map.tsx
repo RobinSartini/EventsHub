@@ -179,6 +179,11 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
     [clusters],
   );
 
+  const onLoad = (event: MapEvent) => {
+    event.target.setConfigProperty("basemap", "lightPreset", lightPreset(resolvedTheme));
+    reportArea(event);
+  };
+
   const reportArea = ({ target }: MapEvent) => {
     const bounds = target.getBounds();
     if (!bounds) return;
@@ -202,7 +207,7 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
       locale={FRENCH_CONTROLS}
       mapStyle="mapbox://styles/mapbox/standard"
       config={{ basemap: { lightPreset: lightPreset(resolvedTheme) } }}
-      onLoad={reportArea}
+      onLoad={onLoad}
       onMoveEnd={reportArea}
       onZoomStart={() => setSelection(undefined)}
       style={{ width: "100%", height: "100%" }}
