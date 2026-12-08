@@ -2,7 +2,7 @@ import prisma from "@EventsHub/db";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { sendRegistrationConfirmation } from "@/mail/registration-confirmation";
-import { registrationSelect } from "@/routes/registrations/registration-select";
+import { registrationSelect } from "@/services/selects";
 
 import { post, signInAs } from "@tests/helpers";
 
@@ -114,7 +114,10 @@ describe("POST /events/:id/registrations", () => {
   test("registering twice to the same event returns 409", async () => {
     const { cookie } = await signInAs("user");
     create.mockRejectedValue(
-      Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+      Object.assign(new Error("Unique constraint failed"), {
+        name: "PrismaClientKnownRequestError",
+        code: "P2002",
+      }),
     );
 
     const res = await post("/events/evt_1/registrations", undefined, cookie);

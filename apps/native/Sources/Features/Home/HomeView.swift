@@ -4,17 +4,11 @@ import SwiftUI
 struct HomeView: View {
     @State private var viewModel: HomeViewModel
     @State private var query = ""
+    @State private var showsFilters = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(api: EventsAPI) {
         _viewModel = State(initialValue: HomeViewModel(api: api))
-    }
-
-    private var filteredEvents: [Event] {
-        guard !query.isEmpty else { return viewModel.events }
-        return viewModel.events.filter {
-            $0.name.localizedCaseInsensitiveContains(query)
-                || ($0.location ?? "").localizedCaseInsensitiveContains(query)
-        }
     }
 
     var body: some View {
@@ -27,21 +21,42 @@ struct HomeView: View {
                             .font(.system(size: 30, weight: .heavy, design: .rounded))
                             .foregroundStyle(Theme.text)
                             .padding(.top, 16)
-                        SearchBar(query: $query).padding(.top, 16)
-                        TonightHeader().padding(.top, 22)
+                        SearchBar(
+                            query: $query, isSearching: viewModel.isLoading && !viewModel.events.isEmpty,
+                            hasActiveFilters: !viewModel.filters.isEmpty
+                        ) { showsFilters = true }
+                        .padding(.top, 16)
+                        if !viewModel.filters.isEmpty {
+                            ActiveFiltersBar(chips: viewModel.dayLabels.chips(for: viewModel.filters), onChange: apply) {
+                                Task { await viewModel.clearFilters() }
+                            }
+                            .padding(.top, 12)
+                        }
+                        EventsSectionHeader(title: viewModel.sectionTitle).padding(.top, 22)
                     }
                     .padding(.horizontal, 20)
 
                     tonightContent.padding(.top, 12)
 
-                    CategoriesSection()
-                        .padding(.horizontal, 20)
+                    if !viewModel.categories.isEmpty {
+                        CategoriesSection(categories: viewModel.categories, selected: viewModel.filters.category) { category in
+                            Task { await viewModel.toggleCategory(category) }
+                        } onClear: {
+                            var filters = viewModel.filters
+                            filters.category = nil
+                            apply(filters)
+                        }
                         .padding(.top, 22)
+                    }
                 }
                 .padding(.bottom, 120)
             }
             .scrollIndicators(.hidden)
-            .refreshable { await viewModel.load() }
+            .refreshable {
+                async let options: Void = viewModel.loadFilterOptions()
+                await viewModel.load()
+                await options
+            }
 
             FloatingTabBar()
         }
@@ -54,7 +69,19 @@ struct HomeView: View {
                 .ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task { await viewModel.load() }
+        .task(id: query) { await viewModel.search(query) }
+        .task { await viewModel.loadFilterOptions() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await viewModel.reloadIfDayChanged() }
+        }
+        .sheet(isPresented: $showsFilters) {
+            HomeFiltersSheet(filters: viewModel.filters, cities: viewModel.cities, onApply: apply)
+        }
+    }
+
+    private func apply(_ filters: EventFilters) {
+        Task { await viewModel.apply(filters) }
     }
 
     @ViewBuilder
@@ -74,16 +101,19 @@ struct HomeView: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 200)
             .padding(.horizontal, 20)
-        } else if filteredEvents.isEmpty {
-            Text("Aucun événement")
+        } else if viewModel.events.isEmpty {
+            Text(viewModel.emptyMessage)
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 200)
+                .padding(.horizontal, 20)
         } else {
+            let labels = viewModel.dayLabels
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
-                    ForEach(Array(filteredEvents.enumerated()), id: \.element.id) { index, event in
-                        EventCard(event: event, tone: index)
+                    ForEach(Array(viewModel.events.enumerated()), id: \.element.id) { index, event in
+                        EventCard(event: event, timeBadge: labels.timeBadge(for: event.startDate), tone: index)
                     }
                 }
             }
@@ -148,6 +178,9 @@ private struct HomeHeader: View {
 
 private struct SearchBar: View {
     @Binding var query: String
+    let isSearching: Bool
+    let hasActiveFilters: Bool
+    let onFilters: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -158,31 +191,46 @@ private struct SearchBar: View {
                 TextField("Concert, atelier, lieu…", text: $query)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                if isSearching {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Recherche en cours")
+                }
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
             .background(Theme.surface, in: Capsule())
             .overlay(Capsule().stroke(Theme.border))
 
-            Button {} label: {
+            Button(action: onFilters) {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.bg)
                     .frame(width: 52, height: 52)
                     .background(Theme.text, in: Circle())
+                    .overlay(alignment: .topTrailing) {
+                        if hasActiveFilters {
+                            Circle().fill(Theme.accent)
+                                .frame(width: 12, height: 12)
+                                .overlay(Circle().stroke(Theme.bg, lineWidth: 2))
+                        }
+                    }
             }
             .accessibilityLabel("Filtres")
+            .accessibilityValue(hasActiveFilters ? "Filtres actifs" : "Aucun filtre actif")
         }
     }
 }
 
-private struct TonightHeader: View {
+private struct EventsSectionHeader: View {
+    let title: String
+
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             HStack(spacing: 8) {
                 Circle().fill(Theme.accentText).frame(width: 9, height: 9)
-                Text("Ce soir")
+                Text(title)
                     .font(.system(size: 19, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text)
             }
@@ -198,6 +246,8 @@ private struct TonightHeader: View {
 
 private struct EventCard: View {
     let event: Event
+    /// Heure de l'événement, précédée de sa date s'il n'a pas lieu aujourd'hui.
+    let timeBadge: String
     let tone: Int
     @State private var isFavorite = false
 
@@ -214,7 +264,7 @@ private struct EventCard: View {
                     .frame(width: 130, height: 130)
                     .offset(x: -30, y: 80)
 
-                Text(event.startDate, format: .dateTime.hour().minute())
+                Text(timeBadge)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 11).padding(.vertical, 5)
@@ -269,21 +319,20 @@ private struct EventCard: View {
 
 // MARK: - Catégories
 
+/// Catégories de `GET /categories`. Toucher une catégorie filtre la liste, la toucher de nouveau
+/// (ou « Tout ») retire le filtre.
 private struct CategoriesSection: View {
-    private struct Category: Identifiable {
-        let title: String
-        let symbol: String
-        let accent: Bool
-        let radii: (CGFloat, CGFloat, CGFloat, CGFloat)
-        var id: String { title }
-    }
+    let categories: [EventCategory]
+    let selected: EventCategory?
+    let onSelect: (EventCategory) -> Void
+    let onClear: () -> Void
 
-    private let categories = [
-        Category(title: "Musique", symbol: "music.note", accent: false, radii: (24, 32, 21, 35)),
-        Category(title: "Ateliers", symbol: "paintpalette", accent: true, radii: (35, 21, 34, 22)),
-        Category(title: "Sport", symbol: "figure.run", accent: false, radii: (20, 36, 20, 36)),
-        Category(title: "Expos", symbol: "photo.artframe", accent: false, radii: (31, 25, 22, 34)),
-        Category(title: "Food", symbol: "fork.knife", accent: true, radii: (24, 32, 21, 35)),
+    /// Le contrat ne fournit pas d'icône : symbole choisi d'après le slug, générique sinon.
+    private static let symbols = [
+        "musique": "music.note", "sport": "figure.run", "theatre": "theatermasks", "atelier": "paintpalette",
+    ]
+    private static let radii: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (24, 32, 21, 35), (35, 21, 34, 22), (20, 36, 20, 36), (31, 25, 22, 34),
     ]
 
     var body: some View {
@@ -291,32 +340,51 @@ private struct CategoriesSection: View {
             Text("Envie de…")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.text)
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(categories) { category in
-                    Button {} label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: category.symbol)
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(category.accent ? Theme.accentText : Theme.primary)
-                                .frame(width: 56, height: 56)
-                                .background(
-                                    category.accent ? Theme.accentSoft : Theme.primarySoft,
-                                    in: UnevenRoundedRectangle(
-                                        topLeadingRadius: category.radii.0,
-                                        bottomLeadingRadius: category.radii.3,
-                                        bottomTrailingRadius: category.radii.2,
-                                        topTrailingRadius: category.radii.1
-                                    )
-                                )
-                            Text(category.title)
-                                .font(.system(size: 12, weight: .heavy))
-                                .foregroundStyle(Theme.text)
-                        }
-                        .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    tile(title: "Tout", symbol: "square.grid.2x2", index: 0, isSelected: selected == nil, action: onClear)
+                        .accessibilityLabel("Toutes les catégories")
+                    ForEach(Array(categories.enumerated()), id: \.element.id) { index, category in
+                        tile(
+                            title: category.name, symbol: Self.symbols[category.slug] ?? "tag", index: index + 1,
+                            isSelected: category.id == selected?.id
+                        ) { onSelect(category) }
+                        .accessibilityLabel("Catégorie \(category.name)")
                     }
                 }
             }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollIndicators(.hidden)
         }
+    }
+
+    private func tile(
+        title: String, symbol: String, index: Int, isSelected: Bool, action: @escaping () -> Void
+    ) -> some View {
+        let accent = index % 3 == 1
+        let radii = Self.radii[index % Self.radii.count]
+        return Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(isSelected ? Theme.onPrimary : accent ? Theme.accentText : Theme.primary)
+                    .frame(width: 56, height: 56)
+                    .background(
+                        isSelected ? Theme.primary : accent ? Theme.accentSoft : Theme.primarySoft,
+                        in: UnevenRoundedRectangle(
+                            topLeadingRadius: radii.0, bottomLeadingRadius: radii.3,
+                            bottomTrailingRadius: radii.2, topTrailingRadius: radii.1
+                        )
+                    )
+                Text(title)
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+            }
+            .frame(minWidth: 64)
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -354,7 +422,7 @@ private struct FloatingTabBar: View {
 
 #Preview {
     struct Sample: EventsAPI {
-        func fetchEvents() async throws -> [Event] {
+        func fetchEvents(_ query: EventsQuery) async throws -> [Event] {
             [
                 Event(id: "1", name: "Nuit Fluo", organizerId: "org_1", startDate: .now,
                       location: "Valence centre", capacity: 18, status: .published),
@@ -362,6 +430,10 @@ private struct FloatingTabBar: View {
                       location: "Le Comptoir", capacity: nil, status: .published),
             ]
         }
+        func fetchCategories() async throws -> [EventCategory] {
+            [EventCategory(id: "c1", name: "Musique", slug: "musique"), EventCategory(id: "c2", name: "Sport", slug: "sport")]
+        }
+        func fetchCities() async throws -> [String] { ["Lyon", "Valence"] }
     }
     return NavigationStack { HomeView(api: Sample()) }
         .environment(AuthStore(api: URLSessionAuthAPI()))

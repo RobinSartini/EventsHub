@@ -1,16 +1,16 @@
 ---
 name: Proposition de changement du contrat d'API
-about: Nouvelle procédure tRPC ou modification d'une existante
+about: Nouvel endpoint ou modification d'un endpoint existant
 labels: api-contract
 ---
 
 ## Contrat actuel
 
-Procédure, schémas Zod d'entrée et de sortie, erreurs. Écrire « Aucun » pour une nouvelle procédure.
+Endpoint (méthode et chemin), paramètres, corps et réponses tels que décrits dans `contrat/openapi.yaml`, erreurs. Écrire « Aucun » pour un nouvel endpoint.
 
 ## Contrat proposé
 
-Nom de la procédure (`query` ou `mutation`, publique ou protégée), schéma d'entrée, schéma de sortie, erreurs possibles.
+Méthode et chemin, public ou réservé aux utilisateurs connectés (ou aux admins), paramètres et corps, réponses et erreurs possibles.
 
 ## Changement cassant ?
 
