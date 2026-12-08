@@ -1,7 +1,4 @@
-import { createContext } from "@EventsHub/api/context";
-import { appRouter } from "@EventsHub/api/routers/index";
 import { env } from "@EventsHub/env/server";
-import { trpcServer } from "@hono/trpc-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -48,16 +45,6 @@ app.route("/", registrationRoutes);
 app.route("/tickets", ticketRoutes);
 app.route("/admin/events", adminEventRoutes);
 app.route("/me/favorites", favoriteRoutes);
-
-app.use(
-  "/trpc/*",
-  trpcServer({
-    router: appRouter,
-    createContext: (_opts, context) => {
-      return createContext({ context });
-    },
-  }),
-);
 
 app.get("/", (c) => {
   return c.text("OK");
