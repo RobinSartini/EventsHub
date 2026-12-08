@@ -14,7 +14,9 @@ import { cityRoutes } from "@/routes/cities";
 import { eventRoutes } from "@/routes/events";
 import { favoriteRoutes } from "@/routes/favorites";
 import { userRoutes } from "@/routes/users";
+import { organizerEventRoutes } from "@/routes/organizer-events";
 import { errorHandler } from "@/errors";
+import { rejectNullBytes } from "@/middleware/reject-null-bytes";
 
 const app = new Hono();
 
@@ -31,10 +33,12 @@ app.use(
     credentials: true,
   }),
 );
+app.use(rejectNullBytes);
 
 app.route("/api/auth", authRoutes);
 app.route("/geocode", geocodeRoutes);
 app.route("/events", eventRoutes);
+app.route("/events", organizerEventRoutes);
 app.route("/categories", categoryRoutes);
 app.route("/cities", cityRoutes);
 app.route("/users", userRoutes);
