@@ -79,6 +79,11 @@ extension Networking {
         await expectError(.forbidden) { let _: Item = try await client.send("GET", path: "i") }
     }
 
+    @Test func status404IsNotFound() async {
+        let client = makeStubClient(status: 404)
+        await expectError(.notFound) { let _: Item = try await client.send("GET", path: "i") }
+    }
+
     @Test func status422IsUnprocessable() async {
         let client = makeStubClient(status: 422)
         await expectError(.unprocessable) { let _: Item = try await client.send("GET", path: "i") }
@@ -105,7 +110,7 @@ extension Networking {
     }
 
     @Test func everyErrorHasLocalizedDescription() {
-        let all: [APIError] = [.invalidURL, .network, .badRequest, .unauthorized, .forbidden, .unprocessable, .server, .decoding]
+        let all: [APIError] = [.invalidURL, .network, .badRequest, .unauthorized, .forbidden, .notFound, .unprocessable, .server, .decoding]
         for error in all {
             #expect(error.errorDescription?.isEmpty == false)
         }

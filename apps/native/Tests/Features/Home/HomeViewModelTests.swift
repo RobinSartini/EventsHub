@@ -6,6 +6,7 @@ import Testing
 private struct MockEventsAPI: EventsAPI {
     let events: [Event]
     func fetchEvents() async throws -> [Event] { events }
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 @MainActor
@@ -41,6 +42,8 @@ private final class ScriptedEventsAPI: EventsAPI, @unchecked Sendable {
         }
         return try results.removeFirst().get()
     }
+
+    func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
 }
 
 private let nuitFluo = Event(
@@ -63,6 +66,38 @@ private let nuitFluo = Event(
     #expect(viewModel.error == offline.localizedDescription)
     #expect(viewModel.events.isEmpty)
     #expect(viewModel.isLoading == false)
+}
+
+@MainActor
+@Test func homeInitialLoadRunsOnlyOnce() async {
+    // Arrange : un second appel réseau échouerait et viderait la liste
+    let offline = URLError(.notConnectedToInternet)
+    let viewModel = HomeViewModel(api: ScriptedEventsAPI([.success([nuitFluo]), .failure(offline)]))
+    await viewModel.loadIfNeeded()
+    #expect(viewModel.events == [nuitFluo])
+
+    // Act : retour depuis la fiche, la tâche de la vue repart
+    await viewModel.loadIfNeeded()
+
+    // Assert : aucun rechargement
+    #expect(viewModel.events == [nuitFluo])
+    #expect(viewModel.error == nil)
+}
+
+@MainActor
+@Test func homeExplicitLoadStillReloadsAfterInitialLoad() async {
+    // Arrange
+    let offline = URLError(.notConnectedToInternet)
+    let viewModel = HomeViewModel(api: ScriptedEventsAPI([.failure(offline), .success([nuitFluo])]))
+    await viewModel.loadIfNeeded()
+    #expect(viewModel.error == offline.localizedDescription)
+
+    // Act : « Réessayer » ou tirer pour rafraîchir
+    await viewModel.load()
+
+    // Assert
+    #expect(viewModel.error == nil)
+    #expect(viewModel.events == [nuitFluo])
 }
 
 @MainActor

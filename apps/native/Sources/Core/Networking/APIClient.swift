@@ -7,6 +7,7 @@ enum APIError: LocalizedError, Equatable {
     case badRequest
     case unauthorized
     case forbidden
+    case notFound
     case unprocessable
     case server
     case decoding
@@ -18,6 +19,7 @@ enum APIError: LocalizedError, Equatable {
         case .badRequest: "Les informations envoyées sont invalides."
         case .unauthorized: "Authentification requise."
         case .forbidden: "Action non autorisée."
+        case .notFound: "Ressource introuvable."
         case .unprocessable: "Les informations envoyées ont été refusées."
         case .server: "Le serveur a rencontré une erreur. Réessaie plus tard."
         case .decoding: "La réponse du serveur est illisible."
@@ -58,10 +60,15 @@ struct APIClient: Sendable {
     }
 
     /// Exécute la requête, vérifie le statut et renvoie le corps brut.
+    /// `component` est une valeur dynamique (un id) ajoutée après `path` comme un seul segment échappé.
     @discardableResult
-    func sendRaw(_ method: String, path: String, body: (any Encodable)? = nil) async throws -> Data {
+    func sendRaw(
+        _ method: String, path: String, component: String? = nil, body: (any Encodable)? = nil
+    ) async throws -> Data {
         guard let baseURL else { throw APIError.invalidURL }
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var url = baseURL.appending(path: path)
+        if let component { url.append(component: component) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         if let origin, !origin.isEmpty { request.setValue(origin, forHTTPHeaderField: "Origin") }
         if let body {
@@ -89,14 +96,17 @@ struct APIClient: Sendable {
         case 400: throw APIError.badRequest
         case 401: throw APIError.unauthorized
         case 403: throw APIError.forbidden
+        case 404: throw APIError.notFound
         case 422: throw APIError.unprocessable
         default: throw APIError.server
         }
     }
 
     /// Exécute la requête et décode la réponse JSON.
-    func send<T: Decodable>(_ method: String, path: String, body: (any Encodable)? = nil) async throws -> T {
-        let data = try await sendRaw(method, path: path, body: body)
+    func send<T: Decodable>(
+        _ method: String, path: String, component: String? = nil, body: (any Encodable)? = nil
+    ) async throws -> T {
+        let data = try await sendRaw(method, path: path, component: component, body: body)
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
