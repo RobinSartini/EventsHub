@@ -11,7 +11,7 @@ function Logo({ className, inverted }: Readonly<{ className?: string; inverted?:
       data-slot="logo"
       className={cn(
         focusRing,
-        "group/logo font-display flex items-center gap-2.5 rounded-full text-xl font-extrabold tracking-tight",
+        "group/logo font-display relative flex items-center gap-2.5 rounded-full after:absolute after:inset-x-0 after:-inset-y-1.5 text-xl font-extrabold tracking-tight",
         className,
       )}
     >
