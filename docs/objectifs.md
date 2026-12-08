@@ -38,6 +38,18 @@
 - Qui : Eddin
 - Pourquoi : Un organisateur doit pouvoir voir les informations de son organisation et de ses événements.
 
+### Création de la page détail d'un événement
+
+- Preuve : 13h, la page `/events/:id` affiche la fiche d'un événement à partir de `GET /events/{id}`, y compris un événement annulé (`status: "cancelled"`) et un message quand l'événement est introuvable (404).
+- Qui : Corentin (Mobile) / Safia (Web)
+- Pourquoi : Un utilisateur doit pouvoir consulter le détail d'un événement avant de décider d'y participer.
+
+### Création de la page profil sur le contrat
+
+- Preuve : 13h, la page profil affiche les informations et les statistiques de l'utilisateur connecté à partir de `GET /me`, sur le mock du contrat tant que la route n'existe pas côté back.
+- Qui : Corentin (Mobile) / Eddin (Web)
+- Pourquoi : Un utilisateur doit pouvoir voir son profil et son activité sur la plateforme.
+
 ## Backend :
 
 ### Création de la database
