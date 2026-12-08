@@ -2,291 +2,104 @@
 
 # 🎟️ EventsHub
 
-**La plateforme qui révolutionne la gestion d'événements.**
+### Trouver, créer et vivre des événements près de chez soi.
 
-Recherchez, créez et suivez des événements près de chez vous, sur le web comme sur mobile.
+Recherche, carte, favoris, inscriptions avec quotas, billets à QR code et emails de confirmation,<br/>
+sur le web comme sur iOS, autour d'une API dont **chaque réponse est vérifiée contre son contrat**.
 
 [![CI](https://github.com/RobinSartini/EventsHub/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/RobinSartini/EventsHub/actions/workflows/ci.yml?query=branch%3Adev)
-![React](https://img.shields.io/badge/React-Router_v8-61DAFB?logo=react&logoColor=black)
-![Hono](https://img.shields.io/badge/Hono-Node.js-E36002?logo=hono&logoColor=white)
-![Tailwind](https://img.shields.io/badge/TailwindCSS-38B2AC?logo=tailwindcss&logoColor=white)
-![Zod](https://img.shields.io/badge/Zod-3E67B1?logo=zod&logoColor=white)
+[![Release](https://img.shields.io/github/v/release/RobinSartini/EventsHub?label=release&color=6E56CF)](https://github.com/RobinSartini/EventsHub/releases)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0.3-6BA539?logo=openapiinitiative&logoColor=white)](contrat/openapi.yaml)
+[![Images](https://img.shields.io/badge/ghcr.io-images-2496ED?logo=docker&logoColor=white)](https://github.com/RobinSartini?tab=packages&repo_name=EventsHub)
+
+![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
+![Hono](https://img.shields.io/badge/Hono-E36002?logo=hono&logoColor=white)
+![React Router](https://img.shields.io/badge/React_Router_v8-CA4245?logo=reactrouter&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-F05138?logo=swift&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind-38B2AC?logo=tailwindcss&logoColor=white)
 ![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-7EBC6F?logo=openstreetmap&logoColor=white)
+
+[**Démarrer**](#-démarrer-en-2-minutes) · [**Fonctionnalités**](#-fonctionnalités) · [**Architecture**](#️-architecture) · [**CI/CD**](#-une-pipeline-qui-protège-le-contrat) · [**User stories**](#-user-stories) · [**Documentation**](#-documentation)
 
 </div>
 
 ---
 
-## 📖 Introduction
+## ✨ Fonctionnalités
 
-**EventsHub** centralise la découverte, la création et la gestion d'événements, sur le web et sur iOS.
-On y trouve les événements autour de soi, on s'y inscrit, et les organisateurs gèrent quotas et billets à QR code.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## ✨ Fonctionnalités principales
+### 🔍 Découvrir
 
-| Fonctionnalité                | Description                                                   |
-| ----------------------------- | ------------------------------------------------------------- |
-| 🔍 **Recherche d'événements** | Catalogue filtrable (titre, catégorie, date, lieu).           |
-| ➕ **Création d'événements**  | Espace organisateur pour publier et gérer ses événements.     |
-| 📍 **Événements à proximité** | Suggestions géolocalisées avec vue sur carte (OpenStreetMap). |
-| ⭐ **Favoris**                | Sauvegarde des événements qui nous intéressent.               |
+- Recherche par mot-clé (titre, description, lieu, ville, catégorie)
+- Filtres par catégorie, dates, ville et prix maximum
+- Événements autour de soi, triés par distance, avec rayon réglable
+- Vue carte (OpenStreetMap)
+- Favoris pour retrouver un événement en un clic
 
-### Fonctionnalités de coordination (prévues)
+</td>
+<td width="50%" valign="top">
 
-- Gestion des inscriptions et des quotas de places
-- Prévention des doubles réservations
-- Génération de billets avec QR code
-- Envoi d'emails de confirmation
+### 🎫 Participer
 
----
+- Inscription et désinscription en un clic
+- **Zéro surréservation** : verrou sur l'événement et contrainte unique en base
+- Billet avec **QR code signé** (HMAC), en ligne et en PDF
+- Email de confirmation à l'inscription
+- Refus des événements annulés ou déjà commencés
 
-## 🧱 Stack technique
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-| Couche                 | Technologies                                                          |
-| ---------------------- | --------------------------------------------------------------------- |
-| **Web (front)**        | React, React Router v8, Zod, Zustand, shadcn/ui, DevIcon, TailwindCSS |
-| **Back**               | Node.js, Hono, Zod, Better Auth (authentification)                    |
-| **Mobile**             | SwiftUI (`apps/native`)                                               |
-| **Base de données**    | PostgreSQL (`packages/db`)                                            |
-| **Services externes**  | OpenStreetMap                                                         |
-| **Outillage**          | Bun, Vite+, Docker Compose, GitHub Actions, Gitleaks, Fumadocs, Ruler |
-| **Pistes à confirmer** | Usage exact de Redis (verrous de places, cache), service d'emails     |
+### 🛠️ Organiser
 
----
+- Création d'événement avec géocodage de l'adresse
+- Modification et annulation de ses événements
+- Liste des inscrits et export CSV
+- Scan des billets à l'entrée (une seule fois par billet)
 
-## 🗺️ Carte des dépendances
+</td>
+<td width="50%" valign="top">
 
-### Vue d'ensemble de l'architecture
+### 🛡️ Administrer
 
-```mermaid
-flowchart LR
-    subgraph Clients
-        WEB["🌐 Web<br/>React + React Router v8"]
-        MOB["📱 Mobile<br/>SwiftUI"]
-    end
+- Gestion des utilisateurs et de leurs rôles
+- Modération des événements (modifier, supprimer)
+- Authentification email + mot de passe (Better Auth), sessions et JWT
+- Rôles `user` et `admin` ; tout utilisateur devient organisateur de ses événements
 
-    subgraph Backend
-        API["⚙️ API<br/>Node.js + Hono"]
-        DB[("PostgreSQL")]
-    end
-
-    subgraph Externe["Services externes"]
-        OSM["🗺️ OpenStreetMap"]
-    end
-
-    subgraph Prevu["Pistes à confirmer"]
-        MAIL["✉️ Service d'emails"]
-    end
-
-    WEB -- "HTTP / JSON" --> API
-    MOB -- "HTTP / JSON" --> API
-    WEB -- "tuiles de carte" --> OSM
-    MOB -- "tuiles de carte" --> OSM
-    API --> DB
-    API -.-> MAIL
-```
-
-> Les flèches pleines sont les dépendances actuelles ; les flèches en pointillés sont des pistes encore à valider.
-
-### Dépendances du front web
-
-```mermaid
-flowchart TD
-    APP["Application web"] --> REACT["React"]
-    APP --> RR["React Router v8<br/>routage"]
-    APP --> ZUSTAND["Zustand<br/>état global"]
-    APP --> ZODF["Zod<br/>validation des formulaires"]
-    APP --> UI["Couche UI"]
-    UI --> SHAD["shadcn/ui<br/>composants"]
-    UI --> TW["TailwindCSS<br/>styles"]
-    UI --> DEVICON["DevIcon<br/>icônes"]
-    SHAD --> TW
-    APP --> OSMF["OpenStreetMap<br/>carte des événements"]
-```
-
-### Dépendances du back
-
-```mermaid
-flowchart TD
-    API["API Hono (Node.js)"] --> HONO["Hono<br/>routage HTTP"]
-    API --> ZODB["Zod<br/>validation des entrées"]
-    API --> AUTH["Better Auth<br/>email + mot de passe, sessions<br/>/api/auth/*"]
-    HONO --> ROUTES["Routes"]
-    ROUTES --> EV["/events, /categories<br/>recherche, création"]
-    ROUTES --> FAV["/me/favorites<br/>favoris"]
-    ROUTES --> NEAR["/events/nearby, /events/map<br/>proximité"]
-    ROUTES --> REG["/events/:id/registrations, /tickets<br/>inscriptions, billets"]
-    ROUTES --> ADM["/admin/*<br/>administration"]
-    ROUTES --> GEO["/geocode"]
-    GEO -.-> OSMB["OpenStreetMap<br/>géocodage"]
-```
-
-### Schéma partagé (Zod)
-
-Zod est utilisé des deux côtés : idéalement, les schémas sont définis une seule fois et partagés entre le front et le back pour garantir que les contrats d'API restent synchronisés.
-
-```mermaid
-flowchart LR
-    SCHEMAS["📦 Schémas Zod partagés<br/>(à créer)"] --> FRONT["Front web"]
-    SCHEMAS --> BACK["API Hono"]
-```
-
-### Carte User story → Écran → Endpoint
-
-> Les écrans valent pour le web (React Router) et le mobile (SwiftUI). Les endpoints sont une **proposition de conception** : seule l'authentification (`/api/auth/*`, gérée par Better Auth avec email + mot de passe) existe déjà dans `apps/server`. Le serveur expose aussi un routeur tRPC sur `/trpc/*`, à arbitrer avec cette API REST.
->
-> Les rôles `admin` et `organisateur` ne sont pas encore modélisés dans le schéma Prisma : les pages `/admin/*` supposent d'ajouter un champ `role` (ou le plugin `admin` de Better Auth).
-
-```mermaid
-flowchart LR
-    subgraph FRONT["🖥️ Écrans (front)"]
-        S1["/register · /login"]
-        S2["/ (accueil)"]
-        S3["/search + filtres"]
-        S4["/events/:id"]
-        S5["/nearby (liste · carte · rayon)"]
-        S6["/favorites"]
-        S7["/events/new · /events/:id/edit"]
-        S8["/events/:id/attendees"]
-        S9["/me/registrations"]
-        S10["/tickets/:id"]
-        S11["/admin/users"]
-        S12["/admin/events"]
-    end
-
-    subgraph BACK["⚙️ Endpoints (back)"]
-        E1["POST /api/auth/sign-up/email<br/>POST /api/auth/sign-in/email<br/>POST /api/auth/sign-out"]
-        E2["GET /events"]
-        E3["GET /categories"]
-        E4["GET /events/:id"]
-        E5["GET /events/nearby · /events/map"]
-        E6["POST · DELETE · GET /me/favorites"]
-        E7["POST /events · PATCH /events/:id<br/>POST /events/:id/cancel"]
-        E8["GET /geocode"]
-        E9["GET /events/:id/registrations (+ export CSV)"]
-        E10["POST /events/:id/registrations<br/>DELETE /registrations/:id<br/>GET /me/registrations"]
-        E11["GET · POST /tickets/:id (+ pdf, scan)"]
-        E12["GET · PATCH /admin/users"]
-        E13["GET · PATCH · DELETE /admin/events"]
-    end
-
-    subgraph DATA["🗄️ Données & services"]
-        D1[("users")]
-        D2[("events")]
-        D3[("categories")]
-        D4[("favorites")]
-        D5[("registrations")]
-        D6[("tickets")]
-        OSM["OpenStreetMap"]
-        MAIL["✉️ Email"]
-    end
-
-    S1 --> E1 --> D1
-    S2 --> E2 --> D2
-    S3 --> E2
-    S3 --> E3 --> D3
-    S4 --> E4 --> D2
-    S4 --> E6
-    S4 --> E10
-    S5 --> E5 --> D2
-    S6 --> E6 --> D4
-    S7 --> E7 --> D2
-    S7 --> E3
-    S7 --> E8 -.-> OSM
-    S8 --> E9 --> D5
-    S9 --> E10 --> D5
-    S10 --> E11 --> D6
-    S11 --> E12 --> D1
-    S12 --> E13 --> D2
-    E10 -.-> MAIL
-```
-
-> Les flèches en pointillés sont des services externes ou à confirmer (`/geocode` → OpenStreetMap, email → service d'emails).
-
-| ID    | User story                                            | Écran (front)                                           | Endpoint(s) (back)                                                                                                     |
-| ----- | ----------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| US-01 | Créer un compte, se connecter, se déconnecter         | Pages « Register » et « Login »                         | `POST /api/auth/sign-up/email`, `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`, `GET /api/auth/get-session` |
-| US-02 | Parcourir les événements à l'accueil                  | Page `/`                                                | `GET /events`                                                                                                          |
-| US-03 | _(Admin)_ Gérer les utilisateurs                      | Page `/admin/users`                                     | `GET /admin/users`, `PATCH /admin/users/:id`                                                                           |
-| US-04 | _(Admin)_ Modérer les événements                      | Page `/admin/events`                                    | `GET /admin/events`, `PATCH /admin/events/:id`, `DELETE /admin/events/:id`                                             |
-| US-05 | Rechercher un événement par mot-clé                   | Barre de recherche (header), page `/search`             | `GET /events?q=`                                                                                                       |
-| US-06 | Filtrer par catégorie, dates et ville                 | Page `/search` (panneau filtres)                        | `GET /events?category=&from=&to=&city=`, `GET /categories`                                                             |
-| US-07 | Consulter la fiche d'un événement                     | Page `/events/:id`                                      | `GET /events/:id`                                                                                                      |
-| US-08 | Voir les événements proches de moi (liste)            | Page `/nearby` (vue liste)                              | `GET /events/nearby?lat=&lng=&radius=`                                                                                 |
-| US-09 | Voir les événements sur une carte                     | Page `/nearby` (vue carte)                              | `GET /events/map?bbox=`                                                                                                |
-| US-10 | Ajuster le rayon de recherche                         | Page `/nearby` (curseur rayon)                          | `GET /events/nearby?radius=` (même endpoint)                                                                           |
-| US-11 | Ajouter un événement aux favoris                      | Bouton favori (carte + fiche)                           | `POST /me/favorites/:eventId`                                                                                          |
-| US-12 | Retirer un événement des favoris                      | Bouton favori, page `/favorites`                        | `DELETE /me/favorites/:eventId`                                                                                        |
-| US-13 | Consulter mes favoris                                 | Page `/favorites`                                       | `GET /me/favorites`                                                                                                    |
-| US-14 | Créer un événement                                    | Page `/events/new`                                      | `POST /events`, `GET /categories`                                                                                      |
-| US-15 | Choisir le lieu de l'événement                        | Page `/events/new` (sélecteur de lieu)                  | `GET /geocode?q=`                                                                                                      |
-| US-16 | Modifier ou annuler mon événement                     | Page `/events/:id/edit`                                 | `PATCH /events/:id`, `POST /events/:id/cancel`                                                                         |
-| US-17 | Voir et exporter la liste des inscrits                | Page `/events/:id/attendees`                            | `GET /events/:id/registrations`, `GET /events/:id/registrations/export` (CSV)                                          |
-| US-18 | S'inscrire, se désinscrire, voir mes inscriptions     | Bouton « S'inscrire » (fiche), page `/me/registrations` | `POST /events/:id/registrations`, `DELETE /registrations/:id`, `GET /me/registrations`                                 |
-| US-19 | Obtenir et faire scanner mon billet QR code           | Page `/tickets/:id`                                     | `GET /tickets/:id`, `GET /tickets/:id/pdf`, `POST /tickets/:id/scan`                                                   |
-| US-20 | _(Système)_ Envoyer un email de confirmation          | Aucun (email)                                           | Déclenché par `POST /events/:id/registrations`                                                                         |
-| US-21 | _(Système)_ Empêcher doublons et dépassement de quota | Aucun (règle back)                                      | `POST /events/:id/registrations` (contrainte unique + verrou de capacité)                                              |
+</td>
+</tr>
+</table>
 
 ---
 
-## 👥 User stories
+## 🚀 Démarrer en 2 minutes
 
-### 🔍 Recherche d'événements
-
-- En tant que **visiteur**, je veux rechercher un événement par mot-clé afin de trouver rapidement ce qui m'intéresse.
-- En tant que **visiteur**, je veux filtrer les événements par catégorie, date et lieu afin d'affiner mes résultats.
-- En tant que **visiteur**, je veux consulter la fiche détaillée d'un événement afin de décider si j'y participe.
-
-### 📍 Événements à proximité
-
-- En tant qu'**utilisateur**, je veux voir les événements proches de moi afin de découvrir ce qui se passe autour de moi.
-- En tant qu'**utilisateur**, je veux afficher les événements sur une carte afin de visualiser leur emplacement.
-- En tant qu'**utilisateur**, je veux ajuster le rayon de recherche afin de contrôler la distance maximale.
-
-### ⭐ Favoris
-
-- En tant qu'**utilisateur connecté**, je veux ajouter un événement à mes favoris afin de le retrouver plus tard.
-- En tant qu'**utilisateur connecté**, je veux retirer un événement de mes favoris afin de garder une liste pertinente.
-- En tant qu'**utilisateur connecté**, je veux consulter la liste de mes favoris afin d'y accéder en un clic.
-
-### ➕ Création et gestion d'événements
-
-- En tant qu'**organisateur**, je veux créer un événement (titre, description, date, lieu, capacité) afin de le rendre visible.
-- En tant qu'**organisateur**, je veux placer le lieu de l'événement sur une carte afin que les participants le localisent facilement.
-- En tant qu'**organisateur**, je veux modifier ou annuler mon événement afin de garder les informations à jour.
-- En tant qu'**organisateur**, je veux voir la liste des inscrits afin de suivre la fréquentation.
-
-### 🎫 Inscriptions et billets (prévu)
-
-- En tant que **participant**, je veux m'inscrire à un événement afin de réserver ma place.
-- En tant que **participant**, je veux recevoir un billet avec QR code afin de l'utiliser à l'entrée.
-- En tant que **participant**, je veux recevoir un email de confirmation afin d'avoir une trace de mon inscription.
-- En tant que **système**, je veux empêcher les doubles réservations et le dépassement de quota afin de garantir l'intégrité des places.
-
-### 🛠️ Administration
-
-- En tant qu'**administrateur**, je veux gérer les utilisateurs afin de contrôler les accès à la plateforme.
-- En tant qu'**administrateur**, je veux modérer les événements (modifier, supprimer) afin de garder un catalogue de qualité.
-
-### 👤 Compte
-
-- En tant que **visiteur**, je veux créer un compte et me connecter afin d'accéder aux fonctions personnalisées.
-
----
-
-## 🚀 Démarrage
-
-### En une ligne
-
-Avec les prérequis ci-dessous installés et Docker Desktop démarré :
+Avec [Bun](https://bun.sh) 1.3+, [Node.js](https://nodejs.org) 24 et [Docker Desktop](https://www.docker.com/products/docker-desktop/) démarré :
 
 ```bash
 git clone https://github.com/RobinSartini/EventsHub.git && cd EventsHub && bun install && bun dev
 ```
 
-Le front est ensuite sur http://localhost:5173, l'API sur http://localhost:3000 et la documentation sur http://localhost:4000. Le détail des étapes suit.
+| Service          | URL                   |
+| ---------------- | --------------------- |
+| 🌐 Front web     | http://localhost:5173 |
+| ⚙️ API           | http://localhost:3000 |
+| 📚 Documentation | http://localhost:4000 |
 
-### Prérequis
+`bun dev` crée les fichiers `.env`, démarre PostgreSQL, applique le schéma, charge les données de démonstration (4 catégories, 30 événements) et lance le front, l'API et la documentation.
+
+<details>
+<summary><b>📋 Prérequis et installation pas à pas</b></summary>
+
+#### Prérequis
 
 - [Bun](https://bun.sh) 1.3 ou plus récent
 - [Node.js](https://nodejs.org) 24, utilisé par le build du front (`bun run build`)
@@ -300,7 +113,7 @@ Sous Windows, désactivez la conversion des fins de ligne pour ce dépôt **avan
 git config core.autocrlf false
 ```
 
-### 1. Installer
+#### 1. Installer
 
 ```bash
 git clone https://github.com/RobinSartini/EventsHub.git
@@ -308,7 +121,7 @@ cd EventsHub
 bun install
 ```
 
-### 2. Lancer
+#### 2. Lancer
 
 Docker Desktop doit être démarré, puis :
 
@@ -324,13 +137,7 @@ Cette commande fait tout, à chaque lancement :
 4. ajoute les données de démonstration (4 catégories, 30 événements) si la base ne contient aucun événement ;
 5. lance le front web, l'API et la documentation.
 
-| Service       | URL                   |
-| ------------- | --------------------- |
-| Front web     | http://localhost:5173 |
-| API           | http://localhost:3000 |
-| Documentation | http://localhost:4000 |
-
-### 3. Devenir administrateur
+#### 3. Devenir administrateur
 
 Les pages et routes `/admin/*` sont réservées aux administrateurs. Pour passer votre compte admin :
 
@@ -338,7 +145,10 @@ Les pages et routes `/admin/*` sont réservées aux administrateurs. Pour passer
 2. Lancez `bun db:studio`, ouvrez la table `user`, passez le champ `role` de votre compte à `admin` et enregistrez.
 3. Déconnectez-vous puis reconnectez-vous.
 
-### Tests et qualité
+</details>
+
+<details>
+<summary><b>🧪 Tests et qualité</b></summary>
 
 ```bash
 bun run test
@@ -348,9 +158,12 @@ bun run check-types
 
 Dans l'ordre : tous les tests, le lint et le formatage (comme le hook de pre-commit), puis le typage TypeScript. Utilisez bien `bun run test` et non `bun test`, qui lance un autre runner que Vitest.
 
-Les tests du back simulent la base de données : Docker n'est pas nécessaire pour les lancer.
+Les tests du back simulent la base de données : Docker n'est pas nécessaire pour les lancer. Le test de contrat, lui, a besoin d'une vraie base : voir [`docs/ci.md`](docs/ci.md) pour le lancer en local.
 
-### Tout lancer dans Docker
+</details>
+
+<details>
+<summary><b>🐳 Tout lancer dans Docker</b></summary>
 
 Pour tester l'application comme en production (images construites, sans rechargement à chaud) :
 
@@ -362,7 +175,10 @@ Pour tester l'application comme en production (images construites, sans recharge
 
 Le web est alors sur http://localhost:3000 et l'API sur http://localhost:3001. `bun dev` arrête automatiquement ces conteneurs, qui occupent le port 3000.
 
-### Base de données
+</details>
+
+<details>
+<summary><b>🗄️ Base de données</b></summary>
 
 `bun dev` et `bun run docker:up` préparent la base tout seuls à chaque lancement :
 
@@ -387,7 +203,10 @@ L'utilisateur PostgreSQL local (`POSTGRES_USER`) est le super-utilisateur créé
 | `bun db:generate` | Régénère le client Prisma (fait aussi par `bun install`)     |
 | `bun db:migrate`  | Crée et applique une migration (pas encore utilisé)          |
 
-### App mobile (macOS)
+</details>
+
+<details>
+<summary><b>📱 App mobile (macOS)</b></summary>
 
 ```bash
 cd apps/native
@@ -395,61 +214,375 @@ xcodegen generate
 open EventsHub.xcodeproj
 ```
 
-En Debug, l'app appelle un serveur mock généré à partir du contrat d'API, sur le port 4010. Lancez-le depuis la racine du dépôt avant l'app :
+En Debug, l'app appelle la vraie API de la stack Docker (`http://localhost:3001`) : lancez `bun run docker:up` avant l'app. Pour utiliser l'API de `bun dev` ou un appareil physique, surchargez l'URL et l'origine dans `Config/Local.xcconfig`, comme l'explique [`apps/native/README.md`](apps/native/README.md).
 
-```bash
-npx @stoplight/prism-cli mock contrat/openapi.yaml -p 4010
+</details>
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        WEB["🌐 Web<br/>React Router v8"]
+        MOB["📱 iOS<br/>SwiftUI"]
+    end
+
+    CONTRACT{{"📜 Contrat OpenAPI<br/>contrat/openapi.yaml"}}
+
+    subgraph Backend
+        API["⚙️ API<br/>Hono sur Bun"]
+        DB[("🐘 PostgreSQL<br/>Prisma")]
+    end
+
+    subgraph Externe["Services externes"]
+        OSM["🗺️ OpenStreetMap<br/>tuiles et géocodage"]
+        SMTP["✉️ SMTP<br/>emails"]
+    end
+
+    WEB -- "HTTP / JSON" --> API
+    MOB -- "HTTP / JSON" --> API
+    CONTRACT -. "décrit" .-> API
+    CONTRACT -. "mock en Debug" .-> MOB
+    WEB --> OSM
+    MOB --> OSM
+    API --> DB
+    API --> OSM
+    API --> SMTP
 ```
 
-Pour un appareil physique, voir [`apps/native/README.md`](apps/native/README.md).
+Le **contrat OpenAPI** est la source de vérité entre les équipes : le front et le mobile s'appuient dessus, et la CI vérifie que l'API le respecte à chaque pull request.
+
+| Couche              | Technologies                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Web**             | React, React Router v8, TanStack Query et Form, shadcn/ui, TailwindCSS, Leaflet, Zod                  |
+| **API**             | Hono sur Bun, Zod, Better Auth, Prisma 7, Nodemailer, pdf-lib, qrcode                                 |
+| **Mobile**          | SwiftUI (`apps/native`)                                                                               |
+| **Base de données** | PostgreSQL 18 (`packages/db`)                                                                         |
+| **Services**        | OpenStreetMap (tuiles et géocodage Nominatim), serveur SMTP                                           |
+| **Outillage**       | Bun, Vite+, Vitest, Storybook, Fumadocs, Docker Compose, GitHub Actions, Schemathesis, Redocly, Trivy |
+
+<details>
+<summary><b>🧩 Dépendances du front, du back et carte des routes</b></summary>
+
+### Dépendances du front web
+
+```mermaid
+flowchart TD
+    APP["Application web"] --> RR["React Router v8<br/>routage"]
+    APP --> RQ["TanStack Query<br/>appels à l'API"]
+    APP --> RF["TanStack Form + Zod<br/>formulaires"]
+    APP --> UI["Couche UI"]
+    UI --> SHAD["shadcn/ui<br/>composants"]
+    UI --> TW["TailwindCSS<br/>styles"]
+    SHAD --> TW
+    APP --> MAP["Leaflet<br/>carte OpenStreetMap"]
+    APP --> AUTHC["Client Better Auth<br/>session"]
+```
+
+### Dépendances du back
+
+```mermaid
+flowchart TD
+    API["API Hono (Bun)"] --> ZODB["Zod<br/>validation des entrées"]
+    API --> AUTH["Better Auth<br/>email + mot de passe, sessions, JWT<br/>/api/auth/*"]
+    API --> PRISMA["Prisma<br/>PostgreSQL"]
+    API --> ROUTES["Routes"]
+    ROUTES --> EV["/events, /categories, /cities<br/>recherche, filtres, proximité, carte"]
+    ROUTES --> ORG["POST · PATCH /events, /events/:id/cancel<br/>organisateur"]
+    ROUTES --> FAV["/me/favorites<br/>favoris"]
+    ROUTES --> REG["/events/:id/registrations, /me/registrations<br/>inscriptions, inscrits, export CSV"]
+    ROUTES --> TIX["/tickets/:id<br/>billet, PDF, scan"]
+    ROUTES --> ADM["/users, /admin/events<br/>administration"]
+    ROUTES --> GEO["/geocode"]
+    GEO -.-> OSMB["OpenStreetMap<br/>Nominatim"]
+    REG -.-> MAIL["Nodemailer<br/>email de confirmation"]
+```
+
+</details>
+
+---
+
+## 🔒 Une pipeline qui protège le contrat
+
+Chaque pull request et chaque push sur `dev`, `staging` et `main` passent par cinq jobs. Les trois branches sont protégées : pull request, approbation et checks verts obligatoires, push direct et suppression interdits.
+
+```mermaid
+flowchart LR
+    LINT["🧹 lint<br/>contrat Redocly · vp check<br/>types · audit · Trivy"]
+    TB["🧪 test-back<br/>Vitest"]
+    TF["🧪 test-front<br/>Vitest"]
+    CT["📜 contract<br/>Postgres + API réelle<br/>Schemathesis"]
+    BUILD["📦 build<br/>web · api · docs"]
+    IMG["🐳 images<br/>ghcr.io"]
+
+    LINT --> TB --> CT --> BUILD
+    LINT --> TF --> BUILD
+    BUILD -- "push sur dev · staging · main" --> IMG
+```
+
+| Job          | Ce qu'il vérifie                                                                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`       | Le contrat OpenAPI (Redocly), le lint et le formatage du code, les types TypeScript, les vulnérabilités des dépendances et des fichiers (audit, Trivy)            |
+| `test-back`  | Les tests de l'API, base de données simulée                                                                                                                       |
+| `test-front` | Les tests du front web                                                                                                                                            |
+| `contract`   | Démarre l'API sur une vraie base PostgreSQL, puis **Schemathesis** génère des milliers de requêtes à partir du contrat : aucune 500, réponses conformes au schéma |
+| `build`      | Le build du front, de l'API et de la documentation                                                                                                                |
+| `images`     | Publie les images Docker sur ghcr.io, sur push uniquement                                                                                                         |
+
+### 🧾 La preuve : un champ renommé ne passe pas
+
+Une pull request de démonstration ([#174](https://github.com/RobinSartini/EventsHub/pull/174)) renomme `name` en `title` dans la réponse de `GET /events`, sans toucher au contrat. Elle met même à jour les tests unitaires, comme le ferait un développeur pressé : `lint`, `test-back` et `test-front` passent.
+
+Le job `contract` échoue, `build` ne tourne pas, et GitHub refuse la fusion : « Required checks failing ».
+
+<p align="center">
+  <img src="docs/images/preuve-ci-checks-1.png" alt="La pull request #174 : contract en échec, build ignoré, fusion bloquée par les checks obligatoires" width="760" />
+</p>
+
+<p align="center">
+  <img src="docs/images/preuve-ci-checks-2.png" alt="Graphe des jobs : lint, test-front et test-back verts, contract rouge, build et images ignorés" width="760" />
+</p>
+
+Le journal du job donne la cause exacte : la réponse de `GET /events` ne respecte plus le schéma `Event` du contrat.
+
+<p align="center">
+  <img src="docs/images/preuve-ci-contract.png" alt="Journal du job contract : GET /events, ST108 Response violates schema, name is a required property" width="760" />
+</p>
+
+La pull request a été fermée sans être fusionnée.
+
+### 🐳 Images publiées
+
+Chaque push validé sur `dev`, `staging` ou `main` publie des images taguées `<branche>` et `<branche>-<sha court>`, qui servent à déployer ou à revenir à une version précise.
+
+| Image | Registre                                                                                                             | Commande                                                 |
+| ----- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| API   | [`ghcr.io/robinsartini/eventshub-server`](https://github.com/RobinSartini/EventsHub/pkgs/container/eventshub-server) | `docker pull ghcr.io/robinsartini/eventshub-server:main` |
+| Front | [`ghcr.io/robinsartini/eventshub-web`](https://github.com/RobinSartini/EventsHub/pkgs/container/eventshub-web)       | `docker pull ghcr.io/robinsartini/eventshub-web:main`    |
+
+Le détail (variables, déploiement, rollback) est dans [`docs/ci.md`](docs/ci.md).
+
+---
+
+## 👥 User stories
+
+Chaque user story a son issue sur GitHub, avec ses critères d'acceptation côté front, mobile et back. L'état ci-dessous porte sur l'API.
+
+| ID    | User story                                            | Endpoint(s)                                                                                                            | API |
+| ----- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | :-: |
+| US-01 | Créer un compte, se connecter, se déconnecter         | `POST /api/auth/sign-up/email`, `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`, `GET /api/auth/get-session` | ✅  |
+| US-02 | Parcourir les événements à l'accueil                  | `GET /events`                                                                                                          | ✅  |
+| US-03 | _(Admin)_ Gérer les utilisateurs                      | `GET /users`, `PATCH /users/:id`                                                                                       | ✅  |
+| US-04 | _(Admin)_ Modérer les événements                      | `GET /admin/events`, `PATCH /admin/events/:id`, `DELETE /admin/events/:id`                                             | ✅  |
+| US-05 | Rechercher un événement par mot-clé                   | `GET /events?q=`                                                                                                       | ✅  |
+| US-06 | Filtrer par catégorie, dates et ville                 | `GET /events?category=&from=&to=&city=`, `GET /categories`, `GET /cities`                                              | ✅  |
+| US-07 | Consulter la fiche d'un événement                     | `GET /events/:id`                                                                                                      | ✅  |
+| US-08 | Voir les événements proches de moi                    | `GET /events?lat=&lng=&radius=&sort=distance`                                                                          | ✅  |
+| US-09 | Voir les événements sur une carte                     | `GET /events/map?bbox=`                                                                                                | ✅  |
+| US-10 | Ajuster le rayon de recherche                         | `GET /events?radius=`                                                                                                  | ✅  |
+| US-11 | Ajouter un événement aux favoris                      | `POST /me/favorites/:eventId`                                                                                          | ✅  |
+| US-12 | Retirer un événement des favoris                      | `DELETE /me/favorites/:eventId`                                                                                        | ✅  |
+| US-13 | Consulter mes favoris                                 | `GET /me/favorites`                                                                                                    | ✅  |
+| US-14 | Créer un événement                                    | `POST /events`, `GET /categories`                                                                                      | ✅  |
+| US-15 | Choisir le lieu de l'événement                        | `GET /geocode?q=`                                                                                                      | ✅  |
+| US-16 | Modifier ou annuler mon événement                     | `PATCH /events/:id`, `POST /events/:id/cancel`                                                                         | ✅  |
+| US-17 | Voir et exporter la liste des inscrits                | `GET /events/:id/registrations`, `GET /events/:id/registrations/export` (CSV)                                          | ✅  |
+| US-18 | S'inscrire, se désinscrire, voir mes inscriptions     | `POST /events/:id/registrations`, `DELETE /registrations/:id`, `GET /me/registrations`                                 | ✅  |
+| US-19 | Obtenir et faire scanner mon billet QR code           | `GET /tickets/:id`, `GET /tickets/:id/pdf`, `POST /tickets/:id/scan`                                                   | ✅  |
+| US-20 | _(Système)_ Envoyer un email de confirmation          | Déclenché par `POST /events/:id/registrations`                                                                         | ✅  |
+| US-21 | _(Système)_ Empêcher doublons et dépassement de quota | `POST /events/:id/registrations` (contrainte unique + verrou de capacité)                                              | ✅  |
+| US-22 | Consulter mon profil                                  | `GET /me`                                                                                                              | 🚧  |
+
+<details>
+<summary><b>🗺️ Carte user story → écran → endpoint</b></summary>
+
+Les écrans valent pour le web (React Router) et le mobile (SwiftUI).
+
+```mermaid
+flowchart LR
+    subgraph FRONT["🖥️ Écrans"]
+        S1["/register · /login"]
+        S2["/ (accueil)"]
+        S3["/search + filtres"]
+        S4["/events/:id"]
+        S5["/nearby (liste · carte · rayon)"]
+        S6["/favorites"]
+        S7["/events/new · /events/:id/edit"]
+        S8["/events/:id/attendees"]
+        S9["/me/registrations"]
+        S10["/tickets/:id"]
+        S11["/admin/users"]
+        S12["/admin/events"]
+        S13["/me (profil)"]
+    end
+
+    subgraph BACK["⚙️ Endpoints"]
+        E1["/api/auth/*"]
+        E2["GET /events"]
+        E3["GET /categories · /cities"]
+        E4["GET /events/:id"]
+        E5["GET /events?lat&lng · /events/map"]
+        E6["/me/favorites"]
+        E7["POST /events · PATCH /events/:id<br/>POST /events/:id/cancel"]
+        E8["GET /geocode"]
+        E9["GET /events/:id/registrations (+ CSV)"]
+        E10["POST /events/:id/registrations<br/>DELETE /registrations/:id<br/>GET /me/registrations"]
+        E11["/tickets/:id (+ pdf, scan)"]
+        E12["GET · PATCH /users"]
+        E13["/admin/events"]
+        E14["GET /me"]
+    end
+
+    subgraph DATA["🗄️ Données et services"]
+        D1[("users")]
+        D2[("events")]
+        D3[("categories")]
+        D4[("favorites")]
+        D5[("tickets")]
+        OSM["OpenStreetMap"]
+        MAIL["✉️ SMTP"]
+    end
+
+    S1 --> E1 --> D1
+    S2 --> E2 --> D2
+    S3 --> E2
+    S3 --> E3 --> D3
+    S4 --> E4 --> D2
+    S4 --> E6
+    S4 --> E10
+    S5 --> E5 --> D2
+    S6 --> E6 --> D4
+    S7 --> E7 --> D2
+    S7 --> E3
+    S7 --> E8 -.-> OSM
+    S8 --> E9 --> D5
+    S9 --> E10 --> D5
+    S10 --> E11 --> D5
+    S11 --> E12 --> D1
+    S12 --> E13 --> D2
+    S13 --> E14 --> D1
+    E10 -.-> MAIL
+```
+
+</details>
+
+<details>
+<summary><b>📖 Les user stories en détail</b></summary>
+
+#### 🔍 Recherche d'événements
+
+- En tant que **visiteur**, je veux rechercher un événement par mot-clé afin de trouver rapidement ce qui m'intéresse.
+- En tant que **visiteur**, je veux filtrer les événements par catégorie, date et lieu afin d'affiner mes résultats.
+- En tant que **visiteur**, je veux consulter la fiche détaillée d'un événement afin de décider si j'y participe.
+
+#### 📍 Événements à proximité
+
+- En tant qu'**utilisateur**, je veux voir les événements proches de moi afin de découvrir ce qui se passe autour de moi.
+- En tant qu'**utilisateur**, je veux afficher les événements sur une carte afin de visualiser leur emplacement.
+- En tant qu'**utilisateur**, je veux ajuster le rayon de recherche afin de contrôler la distance maximale.
+
+#### ⭐ Favoris
+
+- En tant qu'**utilisateur connecté**, je veux ajouter un événement à mes favoris afin de le retrouver plus tard.
+- En tant qu'**utilisateur connecté**, je veux retirer un événement de mes favoris afin de garder une liste pertinente.
+- En tant qu'**utilisateur connecté**, je veux consulter la liste de mes favoris afin d'y accéder en un clic.
+
+#### ➕ Création et gestion d'événements
+
+- En tant qu'**organisateur**, je veux créer un événement (titre, description, date, lieu, capacité) afin de le rendre visible.
+- En tant qu'**organisateur**, je veux placer le lieu de l'événement sur une carte afin que les participants le localisent facilement.
+- En tant qu'**organisateur**, je veux modifier ou annuler mon événement afin de garder les informations à jour.
+- En tant qu'**organisateur**, je veux voir la liste des inscrits afin de suivre la fréquentation.
+
+#### 🎫 Inscriptions et billets
+
+- En tant que **participant**, je veux m'inscrire à un événement afin de réserver ma place.
+- En tant que **participant**, je veux recevoir un billet avec QR code afin de l'utiliser à l'entrée.
+- En tant que **participant**, je veux recevoir un email de confirmation afin d'avoir une trace de mon inscription.
+- En tant que **système**, je veux empêcher les doubles réservations et le dépassement de quota afin de garantir l'intégrité des places.
+
+#### 🛠️ Administration
+
+- En tant qu'**administrateur**, je veux gérer les utilisateurs afin de contrôler les accès à la plateforme.
+- En tant qu'**administrateur**, je veux modérer les événements (modifier, supprimer) afin de garder un catalogue de qualité.
+
+#### 👤 Compte
+
+- En tant que **visiteur**, je veux créer un compte et me connecter afin d'accéder aux fonctions personnalisées.
+- En tant qu'**utilisateur connecté**, je veux consulter mon profil afin de voir mes informations et mes statistiques.
+
+</details>
+
+---
+
+## 🛣️ Feuille de route
+
+- [x] Recherche, filtres et catalogue d'événements
+- [x] Création, modification et annulation d'événements
+- [x] Événements à proximité et vue carte
+- [x] Favoris
+- [x] Inscriptions, quotas et billets QR code
+- [x] Emails de confirmation
+- [x] CI avec test de contrat et images Docker publiées
+- [ ] Profil utilisateur (`GET /me`) et préférences
+- [ ] Toutes les fonctionnalités de l'API branchées sur le web et l'app iOS
+- [ ] Migrations Prisma pour la production
+
+---
+
+## 📚 Documentation
+
+La documentation complète est servie par Fumadocs sur http://localhost:4000 avec `bun dev`.
+
+| Document                                       | Contenu                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [`contrat/openapi.yaml`](contrat/openapi.yaml) | Le contrat d'API, source de vérité entre front, mobile et back                      |
+| [`docs/contrat.md`](docs/contrat.md)           | Le contrat d'API : où le lire, ses conventions, comment le modifier, son historique |
+| [`docs/ci.md`](docs/ci.md)                     | Ce que vérifie la CI, les images Docker, le déploiement et le rollback              |
+| [`docs/test.md`](docs/test.md)                 | Lancer et écrire les tests, back, web et iOS                                        |
+| [`docs/charge.md`](docs/charge.md)             | Les tests de charge : scénario, lancement et résultats                              |
+| [`docs/decisions.md`](docs/decisions.md)       | Les choix techniques, leur raison et la PR qui les a introduits                     |
+| [`docs/objectifs.md`](docs/objectifs.md)       | Les objectifs de l'équipe, avec leur preuve et leur responsable                     |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)           | Branches, commits, pull requests et review                                          |
+
+---
+
+## 🗂️ Structure du projet
+
+```text
+EventsHub/
+├── apps/
+│   ├── web/         # Front web : React Router v8, shadcn/ui, Storybook
+│   ├── server/      # API : Hono sur Bun
+│   ├── native/      # App iOS : SwiftUI
+│   └── fumadocs/    # Documentation
+├── packages/
+│   ├── auth/        # Configuration Better Auth
+│   ├── db/          # Schéma Prisma, client et données de démo
+│   ├── env/         # Variables d'environnement validées par Zod
+│   └── config/      # Configuration TypeScript partagée
+├── contrat/
+│   └── openapi.yaml # Contrat d'API
+├── scripts/         # Scripts de dev et de CI (test de contrat)
+└── docs/            # Documentation de l'équipe
+```
+
+> Le projet a été généré avec [Better Fullstack](https://github.com/Marve10s/Better-Fullstack).
+
+---
 
 ## 🏷️ Versionnage
 
 - **Branches** : on part de `dev` pour chaque changement et on y revient par une PR. `dev` est ensuite promue vers `staging`, puis vers `main`.
 - **Commits et titres de PR** : [Conventional Commits](https://www.conventionalcommits.org/fr/) (`feat`, `fix`, `docs`, `refactor`, `test`, `ci`…), en anglais.
 - **Contrat d'API** : versionné en SemVer dans `info.version` de `contrat/openapi.yaml` (mineure pour un ajout, majeure pour un changement cassant). Historique dans [`docs/contrat.md`](docs/contrat.md).
-- **Images Docker** : chaque push validé sur `dev`, `staging` ou `main` publie des images taguées `<branche>-<sha court>`, qui servent à déployer ou revenir à une version. Voir [`docs/ci.md`](docs/ci.md).
-  - API : [`ghcr.io/robinsartini/eventshub-server`](https://github.com/RobinSartini/EventsHub/pkgs/container/eventshub-server) (`docker pull ghcr.io/robinsartini/eventshub-server:main`)
-  - Front : [`ghcr.io/robinsartini/eventshub-web`](https://github.com/RobinSartini/EventsHub/pkgs/container/eventshub-web) (`docker pull ghcr.io/robinsartini/eventshub-web:main`)
-
-## 📚 Documentation
-
-| Document                                 | Contenu                                                                             |
-| ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`docs/contrat.md`](docs/contrat.md)     | Le contrat d'API : où le lire, ses conventions, comment le modifier, son historique |
-| [`docs/decisions.md`](docs/decisions.md) | Les choix techniques, leur raison et la PR qui les a introduits                     |
-| [`docs/ci.md`](docs/ci.md)               | Ce que vérifie la CI, les images Docker, le déploiement et le rollback              |
-| [`docs/test.md`](docs/test.md)           | Lancer et écrire les tests, back, web et iOS                                        |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)     | Branches, commits, pull requests et review                                          |
-
-## 🗂️ Structure du projet
-
-```text
-eventhub/
-├── apps/
-│   ├── web/        # React + React Router
-│   ├── server/     # Node.js + Hono
-│   └── native/     # SwiftUI (iOS)
-├── packages/
-│   └── db/         # PostgreSQL
-└── README.md
-```
-
-> Le projet a été généré avec [Better Fullstack](https://github.com/Marve10s/Better-Fullstack). Les schémas Zod partagés (`packages/schemas`) restent une piste à créer.
-
-## 🛣️ Feuille de route
-
-- [ ] Recherche et catalogue d'événements
-- [ ] Création d'événements
-- [ ] Vue carte et événements à proximité
-- [ ] Favoris
-- [ ] Inscriptions, quotas et billets QR code
-- [ ] Emails de confirmation
-- [ ] Application mobile
+- **Versions** : chaque mise en production sur `main` reçoit un tag (`v0.1.0`…) et une [release](https://github.com/RobinSartini/EventsHub/releases).
 
 ## 🤝 Contribuer
 
-Les contributions sont les bienvenues. Ouvrez une _issue_ pour discuter d'un changement, puis soumettez une _pull request_. Consultez le [guide de contribution](CONTRIBUTING.md) pour les conventions de branches, de commits et d'API.
+Les contributions sont les bienvenues. Ouvrez une _issue_ pour discuter d'un changement, puis soumettez une _pull request_ vers `dev`. Consultez le [guide de contribution](CONTRIBUTING.md) pour les conventions de branches, de commits et d'API.
 
 ## 🙏 Crédits
 
