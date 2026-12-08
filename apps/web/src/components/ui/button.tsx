@@ -19,6 +19,7 @@ const buttonVariants = cva(
         outline:
           "border-border text-foreground border-2 bg-transparent hover:bg-muted aria-expanded:bg-muted",
         surface: "bg-card text-foreground shadow-float hover:bg-muted",
+        inverse: "bg-foreground text-background shadow-float hover:brightness-125",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary",
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted",

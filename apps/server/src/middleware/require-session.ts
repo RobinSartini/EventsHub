@@ -1,11 +1,9 @@
 import { auth } from "@EventsHub/auth";
-import { createMiddleware } from "hono/factory";
 
 import { unauthorized } from "@/errors";
+import { sessionFactory } from "@/lib/factory";
 
-export type SessionVariables = { userId: string };
-
-export const requireSession = createMiddleware<{ Variables: SessionVariables }>(async (c, next) => {
+export const requireSession = sessionFactory.createMiddleware(async (c, next) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) {
     throw unauthorized();

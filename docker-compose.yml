@@ -12,6 +12,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         VITE_SERVER_URL: http://localhost:3001
+        VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-}
     container_name: EventsHub-web
     ports:
       - "3000:3000"

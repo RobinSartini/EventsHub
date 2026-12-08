@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type ErrorDetails = Record<string, string[]>;
+import type { ErrorDetails } from "@/types/errors";
 
 export class ApiError extends Error {
   readonly status: number;

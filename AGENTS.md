@@ -20,7 +20,7 @@ This file provides context about the project for AI assistants.
 ### Backend
 
 - Framework: hono
-- API: trpc
+- API: REST (Hono), contract in `contrat/openapi.yaml`
 - Validation: zod
 
 ### Database

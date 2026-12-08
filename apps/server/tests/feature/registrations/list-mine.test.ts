@@ -1,7 +1,7 @@
 import prisma from "@EventsHub/db";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { registrationSelect } from "@/routes/registrations/registration-select";
+import { registrationSelect } from "@/services/selects";
 
 import { get, json, signInAs } from "@tests/helpers";
 
