@@ -38,7 +38,8 @@ type Selection = { spot: Single<MapEventPin>; fromKeyboard: boolean };
 
 type SpotClick = (spot: Spot<MapEventPin>, event: MarkerEvent<MouseEvent>) => void;
 
-const FRANCE = { longitude: 2.35, latitude: 46.6, zoom: 5 };
+const OVERLAYS = { top: 16, right: 64, bottom: 96, left: 16 };
+const FRANCE = { longitude: 2.35, latitude: 46.6, zoom: 5, padding: OVERLAYS };
 const lightPreset = (theme: string | undefined) => (theme === "dark" ? "dusk" : "day");
 
 const FRENCH_CONTROLS = {
@@ -49,7 +50,6 @@ const FRENCH_CONTROLS = {
   "LogoControl.Title": "Site de Mapbox",
 };
 
-const EDGE_MARGIN = 16;
 const ABOVE_MARKER = 40;
 
 const above = ([x, y]: Offset): Offset => [x, y - ABOVE_MARKER];
@@ -93,9 +93,9 @@ function useKeepInView(
       if (!map || !element) return;
       const area = map.getContainer().getBoundingClientRect();
       const box = element.getBoundingClientRect();
-      const overflowLeft = Math.min(0, box.left - area.left - EDGE_MARGIN);
-      const overflowRight = Math.max(0, box.right - area.right + EDGE_MARGIN);
-      const overflowTop = Math.min(0, box.top - area.top - EDGE_MARGIN);
+      const overflowLeft = Math.min(0, box.left - area.left - OVERLAYS.left);
+      const overflowRight = Math.max(0, box.right - area.right + OVERLAYS.right);
+      const overflowTop = Math.min(0, box.top - area.top - OVERLAYS.top);
       if (overflowLeft || overflowRight || overflowTop) {
         map.panBy([overflowLeft + overflowRight, overflowTop]);
       }
@@ -212,7 +212,7 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
       onZoomStart={() => setSelection(undefined)}
       style={{ width: "100%", height: "100%" }}
     >
-      <NavigationControl position="bottom-right" showCompass={false} />
+      <NavigationControl position="top-right" showCompass={false} />
       {spots.map((spot) => (
         <SpotMarker
           key={spot.key}
