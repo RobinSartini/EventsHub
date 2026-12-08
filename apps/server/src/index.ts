@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import { accountRoutes } from "@/routes/account";
 import { adminEventRoutes } from "@/routes/admin-events";
 import { geocodeRoutes } from "@/routes/geocode";
 import { authRoutes } from "@/routes/auth";
@@ -47,6 +48,7 @@ app.route("/tickets", ticketRoutes);
 app.route("/admin/events", adminEventRoutes);
 app.route("/me/favorites", favoriteRoutes);
 app.route("/me/payment-methods", paymentMethodRoutes);
+app.route("/me", accountRoutes);
 app.route("/me", meRoutes);
 
 app.get("/", (c) => {
