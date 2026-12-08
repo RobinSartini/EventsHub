@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { eventsQuery, nextPage, readHomeSearch, TONIGHT, writeHomeSearch } from "./home-search";
+import {
+  eventsQuery,
+  nextPage,
+  readHomeSearch,
+  readHomeView,
+  TONIGHT,
+  writeHomeSearch,
+} from "./home-search";
 
 const read = (search: string) => readHomeSearch(new URLSearchParams(search));
 const today = new Date(2026, 10, 17);
@@ -38,9 +45,19 @@ describe("readHomeSearch", () => {
   });
 });
 
+describe("readHomeView", () => {
+  it("revient à la liste pour une vue inconnue", () => {
+    expect(readHomeView(new URLSearchParams("vue=satellite"))).toBe("list");
+  });
+});
+
 describe("writeHomeSearch", () => {
   it("n'écrit que les champs remplis", () => {
-    expect(writeHomeSearch({ q: "jazz", city: undefined }).toString()).toBe("q=jazz");
+    expect(writeHomeSearch({ q: "jazz", city: undefined }, "list").toString()).toBe("q=jazz");
+  });
+
+  it("garde la vue carte dans l'URL", () => {
+    expect(writeHomeSearch({ q: "jazz" }, "map").toString()).toBe("q=jazz&vue=carte");
   });
 });
 

@@ -16,6 +16,8 @@ export type HomeFilters = {
 
 export type Sort = "date" | "distance";
 
+export type HomeView = "list" | "map";
+
 export type Position = { lat: number; lng: number };
 
 function text(value: string | null): string | undefined {
@@ -48,8 +50,12 @@ function toSearchParams(fields: Record<string, string | undefined>): URLSearchPa
   return params;
 }
 
-export function writeHomeSearch(fields: HomeFilters): URLSearchParams {
-  return toSearchParams(fields);
+export function readHomeView(params: URLSearchParams): HomeView {
+  return params.get("vue") === "carte" ? "map" : "list";
+}
+
+export function writeHomeSearch(fields: HomeFilters, view: HomeView): URLSearchParams {
+  return toSearchParams({ ...fields, vue: view === "map" ? "carte" : undefined });
 }
 
 function endOfDay(day: Date) {
