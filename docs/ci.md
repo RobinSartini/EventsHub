@@ -39,10 +39,11 @@ EVENTSHUB_TAG=dev-99a734e docker compose up -d --no-build server web
 
 ## Réglages du dépôt
 
-| Nom               | Type        | Rôle                                                                        |
-| ----------------- | ----------- | --------------------------------------------------------------------------- |
-| `VITE_SERVER_URL` | variable    | URL de l'API compilée dans l'image web (`http://localhost:3001` par défaut) |
-| `GITHUB_TOKEN`    | automatique | publication des images sur GHCR                                             |
+| Nom                                                                      | Type        | Rôle                                                                                                   |
+| ------------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------ |
+| `VITE_SERVER_URL_MAIN`, `VITE_SERVER_URL_STAGING`, `VITE_SERVER_URL_DEV` | variable    | URL de l'API compilée dans l'image web de la branche `main`, `staging` ou `dev` (variable de dépôt)    |
+| `VITE_SERVER_URL`                                                        | variable    | URL de l'API utilisée quand la variable de la branche est absente (`http://localhost:3001` par défaut) |
+| `GITHUB_TOKEN`                                                           | automatique | publication des images sur GHCR                                                                        |
 
 ## Failles acceptées
 
