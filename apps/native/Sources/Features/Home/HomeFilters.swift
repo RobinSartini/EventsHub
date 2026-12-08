@@ -122,7 +122,7 @@ struct HomeFiltersSheet: View {
             }
         }
         .tint(Theme.primary)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 }
 
