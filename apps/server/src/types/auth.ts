@@ -32,7 +32,7 @@ export type Session = {
   expiresAt: string;
   ipAddress: string | null;
   userAgent: string | null;
-  MaliciousUser: null;
+  MaliciousUser: string | null;
 };
 
 export type AuthResponse = {

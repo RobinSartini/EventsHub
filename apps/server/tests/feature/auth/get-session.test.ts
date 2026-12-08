@@ -15,7 +15,7 @@ describe("GET /api/auth/get-session", () => {
     expect(body.user).toMatchObject({ email: user.email, role: "user", status: "active" });
     expect(body.session).toMatchObject({ userId: body.user.id });
     expect(Object.keys(body.session).sort()).toEqual(
-      ["expiresAt", "id", "ipAddress", "userAgent", "userId"].sort(),
+      ["expiresAt", "id", "ipAddress", "MaliciousUser", "userId"].sort(),
     );
   });
 
