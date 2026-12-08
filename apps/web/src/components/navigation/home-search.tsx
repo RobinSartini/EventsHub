@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router";
 
 import { SearchBar, type SearchValues } from "@/components/form/search-bar";
-import { readHomeSearch, writeHomeSearch } from "@/lib/home-search";
+import { readHomeSearch, readHomeView, writeHomeSearch } from "@/lib/home-search";
 
 function HomeSearch() {
   const [params] = useSearchParams();
@@ -9,7 +9,10 @@ function HomeSearch() {
   const { q, city, from, to, category, sort } = readHomeSearch(params);
 
   const onSearch = (values: SearchValues) =>
-    navigate({ pathname: "/", search: writeHomeSearch({ ...values, category, sort }).toString() });
+    navigate({
+      pathname: "/",
+      search: writeHomeSearch({ ...values, category, sort }, readHomeView(params)).toString(),
+    });
 
   return (
     <SearchBar

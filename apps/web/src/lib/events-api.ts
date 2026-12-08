@@ -8,6 +8,8 @@ const eventSchema = z.object({
   location: z.string().optional(),
   city: z.string().optional(),
   priceCents: z.number().int().optional(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
   status: z.enum(["published", "cancelled"]).optional(),
   distanceKm: z.number().nullable().optional(),
 });
@@ -33,6 +35,11 @@ export async function fetchEvents(query: string, signal?: AbortSignal) {
   const total = Number.parseInt(response.headers.get("X-Total-Count") ?? "", 10);
 
   return { events, total: Number.isNaN(total) ? events.length : total };
+}
+
+export async function fetchMapEvents(query: string, signal?: AbortSignal): Promise<ApiEvent[]> {
+  const response = await get(`/events/map?${query}`, signal);
+  return z.array(eventSchema).parse(await response.json());
 }
 
 export async function fetchCategories(signal?: AbortSignal): Promise<Category[]> {

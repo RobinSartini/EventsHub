@@ -9,23 +9,24 @@ enum UserStatus {
 }
 
 model User {
-  id               String     @id
-  name             String
-  email            String
-  emailVerified    Boolean    @default(false)
-  image            String?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
-  sessions         Session[]
-  accounts         Account[]
-  role             Role       @default(user)
-  stripeCustomerId String?    @unique
-  status           UserStatus @default(active)
-  city             String?
-  publicProfile    Boolean    @default(false)
-  events           Event[]    @relation("OrganizedEvents")
-  tickets          Ticket[]
-  favorites        Favorite[]
+  id                String     @id
+  name              String
+  email             String
+  emailVerified     Boolean    @default(false)
+  image             String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  sessions          Session[]
+  accounts          Account[]
+  role              Role       @default(user)
+  stripeCustomerId  String?    @unique
+  status            UserStatus @default(active)
+  city              String?
+  publicProfile     Boolean    @default(false)
+  reminderDayBefore Boolean    @default(true)
+  events            Event[]    @relation("OrganizedEvents")
+  tickets           Ticket[]
+  favorites         Favorite[]
 
   @@unique([email])
   @@map("user")
