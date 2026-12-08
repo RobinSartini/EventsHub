@@ -1,32 +1,46 @@
-import { fromIsoDay, toIsoDay } from "./format-date";
+import { fromIsoDay } from "./format-date";
 
 export const TONIGHT = "ce-soir";
 export const PAGE_SIZE = 12;
+const TONIGHT_HOUR = 18;
 const MAX_LENGTH = 100;
 
 export type HomeFilters = {
   q?: string;
   city?: string;
   from?: string;
+  to?: string;
   category?: string;
+  sort?: Sort;
 };
+
+export type Sort = "date" | "distance";
+
+export type Position = { lat: number; lng: number };
 
 function text(value: string | null): string | undefined {
   return value?.trim().slice(0, MAX_LENGTH) || undefined;
 }
 
+function isoDay(value: string | null): string | undefined {
+  return value && fromIsoDay(value) ? value : undefined;
+}
+
 export function readHomeSearch(params: URLSearchParams): HomeFilters {
-  const from = params.get("from") ?? undefined;
+  const from = isoDay(params.get("from"));
+  const to = isoDay(params.get("to"));
 
   return {
     q: text(params.get("q")),
     city: text(params.get("city")),
-    from: fromIsoDay(from) ? from : undefined,
+    from,
+    to: from && to && to > from ? to : undefined,
     category: text(params.get("category")),
+    sort: params.get("sort") === "distance" ? "distance" : undefined,
   };
 }
 
-export function writeHomeSearch(fields: HomeFilters): URLSearchParams {
+function toSearchParams(fields: Record<string, string | undefined>): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(fields)) {
     if (value) params.set(key, value);
@@ -34,22 +48,48 @@ export function writeHomeSearch(fields: HomeFilters): URLSearchParams {
   return params;
 }
 
-export function eventsQuery({ category, from, ...search }: HomeFilters, today: Date, page: number) {
-  // Le jour envoyé est le jour local du navigateur, mais le serveur lit `from` et `to`
-  // comme des jours UTC (00:00Z à 23:59Z). En France, « Ce soir » est donc décalé d'une
-  // ou deux heures : un événement à 0h30 heure locale tombe dans le mauvais jour.
-  const tonight = category === TONIGHT ? toIsoDay(today) : undefined;
-  const params = writeHomeSearch({
-    q: search.q,
-    city: search.city,
-    from: tonight ?? from,
-    category: tonight ? undefined : category,
-  });
+export function writeHomeSearch(fields: HomeFilters): URLSearchParams {
+  return toSearchParams(fields);
+}
 
-  if (tonight) params.set("to", tonight);
-  params.set("page", String(page));
-  params.set("pageSize", String(PAGE_SIZE));
-  return params.toString();
+function endOfDay(day: Date) {
+  const end = new Date(day);
+  end.setHours(23, 59, 59, 999);
+  return end;
+}
+
+function tonightRange(now: Date) {
+  const start = new Date(now);
+  start.setHours(Math.max(now.getHours(), TONIGHT_HOUR), 0, 0, 0);
+  return { from: start.toISOString(), to: endOfDay(now).toISOString() };
+}
+
+function daysRange(from: string | undefined, to: string | undefined) {
+  const first = fromIsoDay(from);
+  const last = fromIsoDay(to) ?? first;
+  return { from: first?.toISOString(), to: last && endOfDay(last).toISOString() };
+}
+
+export function eventsQuery(
+  { category, from, to, sort, ...search }: HomeFilters,
+  now: Date,
+  page: number,
+  position?: Position,
+) {
+  const tonight = category === TONIGHT ? tonightRange(now) : undefined;
+  const days = tonight ?? daysRange(from, to);
+  const near = sort === "distance" ? position : undefined;
+  return toSearchParams({
+    ...search,
+    from: days.from,
+    to: days.to,
+    category: tonight ? undefined : category,
+    sort: near && sort,
+    lat: near && String(near.lat),
+    lng: near && String(near.lng),
+    page: String(page),
+    pageSize: String(PAGE_SIZE),
+  }).toString();
 }
 
 type LoadedPage = { events: readonly unknown[]; total: number };

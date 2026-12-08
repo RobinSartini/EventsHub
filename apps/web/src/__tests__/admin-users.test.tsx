@@ -8,20 +8,6 @@ import AdminUsers from "@/routes/admin.users";
 
 const mockNavigate = vi.fn();
 
-const { httpError } = vi.hoisted(() => {
-  const trpcCodes: Record<number, string> = {
-    401: "UNAUTHORIZED",
-    403: "FORBIDDEN",
-    500: "INTERNAL_SERVER_ERROR",
-  };
-  return {
-    httpError: (status: number) =>
-      Object.assign(new Error(trpcCodes[status] ?? "ERROR"), {
-        data: { code: trpcCodes[status], httpStatus: status },
-      }),
-  };
-});
-
 vi.mock("react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router")>();
   return { ...actual, useNavigate: () => mockNavigate };
@@ -31,26 +17,6 @@ vi.mock("@/lib/auth-client", () => ({
   authClient: {
     useSession: vi.fn(),
   },
-}));
-
-vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    admin: {
-      users: {
-        list: {
-          queryOptions: () => ({
-            queryKey: ["admin", "users", "list"],
-            queryFn: () =>
-              fetch("/users").then(async (res) => {
-                if (!res.ok) throw httpError(res.status);
-                return res.json();
-              }),
-          }),
-        },
-      },
-    },
-  },
-  queryClient: null,
 }));
 
 const adminSession = {
@@ -174,7 +140,7 @@ describe("US-03 – Gérer les utilisateurs (admin) – GET /users", () => {
     renderAdminUsers();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/erreur/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/erreur/i);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
   });

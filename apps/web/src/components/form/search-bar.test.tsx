@@ -63,12 +63,37 @@ describe("SearchBar", () => {
     expect(onSearch).toHaveBeenCalledExactlyOnceWith({ from: "2026-12-05" });
   });
 
+  it("choisit une période du premier au dernier jour", async () => {
+    const { onSearch } = renderSearchBar();
+
+    await userEvent.click(screen.getByRole("button", { name: /Quand/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /5 décembre 2026/ }));
+    await userEvent.click(screen.getByRole("button", { name: /6 décembre 2026/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Rechercher" }));
+
+    expect(screen.getByRole("button", { name: /Quand/ })).toHaveTextContent("5 déc. - 6 déc.");
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith({ from: "2026-12-05", to: "2026-12-06" });
+  });
+
   it("grise les jours passés", async () => {
     renderSearchBar();
 
     await userEvent.click(screen.getByRole("button", { name: /Quand/ }));
 
     expect(await screen.findByRole("button", { name: /10 novembre 2026/ })).toBeDisabled();
+  });
+
+  it.each([
+    ["Quoi", "Effacer la recherche"],
+    ["Où", "Effacer la ville"],
+  ])("vide le champ %s, y remet le focus et ne lance pas la recherche", async (label, clear) => {
+    const { onSearch } = renderSearchBar({ q: "jazz", city: "Lyon" });
+
+    await userEvent.click(screen.getByRole("button", { name: clear }));
+
+    expect(screen.getByLabelText(label)).toHaveValue("");
+    expect(screen.getByLabelText(label)).toHaveFocus();
+    expect(onSearch).not.toHaveBeenCalled();
   });
 
   it("efface la date choisie", async () => {

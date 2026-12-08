@@ -59,6 +59,7 @@ Variables d'environnement du serveur (`apps/server/.env.example`) :
 | `DATABASE_URL`                           | Connexion PostgreSQL                      |
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | Authentification (secret de 32 car. min.) |
 | `CORS_ORIGIN`                            | Origine autorisée du front                |
+| `SMTP_URL` / `MAIL_FROM`                 | Envoi des emails (Mailpit par défaut)     |
 
 Ces variables sont validées par Zod dans `packages/env` : toute nouvelle variable s'y déclare et s'ajoute au `.env.example` **et** à la section `env` de `.github/workflows/ci.yml`. Ne committez jamais un `.env`.
 
@@ -76,13 +77,31 @@ eventhub/
 │   ├── native/     # Mobile : SwiftUI (iOS)
 │   └── fumadocs/   # Documentation
 ├── packages/
-│   ├── api/        # Routers tRPC
 │   ├── auth/       # Better Auth
 │   ├── db/         # Schéma et client Prisma (PostgreSQL)
 │   ├── env/        # Validation des variables d'environnement (Zod)
 │   └── config/     # Configuration partagée
 └── scripts/
 ```
+
+### Organisation du serveur
+
+`apps/server/src` sépare le HTTP de la logique, comme les routes, controllers et services de Laravel :
+
+| Emplacement                | Rôle                                                                                                                                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes/<feature>.ts`      | Routes : méthode, chemin, middlewares et action du controller                                                                                                                                                                                   |
+| `controllers/<feature>.ts` | Controllers, créés avec les fabriques de `lib/factory.ts` : lisent la requête (`parseParams`, `parseQuery`, `parseBody` de `lib/request.ts`), appellent le service et choisissent le code de retour ; ni logique ni appel à la base             |
+| `services/<feature>.ts`    | Services : règles métier et appels Prisma ; reçoivent des valeurs simples (ids, données validées), jamais le contexte Hono, et lèvent les erreurs de `errors/` (`notFound`, `badRequest`…) ; `services/selects.ts` regroupe les champs renvoyés |
+| `types/`                   | Schémas Zod des requêtes (paramètres, query, body) et tous les types : aucun type n'est déclaré ailleurs                                                                                                                                        |
+| `lib/`                     | Fabriques Hono typées (`factory`, `sessionFactory`, `adminFactory`), lecture de la requête, et utilitaires sans base de données (QR code signé, PDF du billet, CSV des inscrits, places restantes, dates)                                       |
+| `mail/`                    | Envoi des emails (transport SMTP et email de confirmation d'inscription)                                                                                                                                                                        |
+| `middleware/`              | Session et rôle admin                                                                                                                                                                                                                           |
+| `errors/`                  | `ApiError` et gestion globale des erreurs                                                                                                                                                                                                       |
+
+L'authentification fait exception : `controllers/auth.ts` relaie Better Auth, qui joue le rôle de service.
+
+Les erreurs sont gérées à un seul endroit, `errors/error-handler.ts`, et renvoient toujours le format `Error` du contrat : une `ApiError` avec son code, une erreur Prisma connue (enregistrement absent : 404, doublon : 409), une route inconnue (404), et tout le reste en 500, journalisé côté serveur sans détail renvoyé au client.
 
 ## Workflow Git
 
@@ -117,13 +136,14 @@ Le scope est facultatif (`web`, `server`, `api`, `auth`, `db`, `native`, `docs`.
 
 ## Contrat d'API
 
-L'API repose sur **tRPC** et **Zod** : les types et la validation sont partagés entre le back et le front.
+Le contrat d'API est [`contrat/openapi.yaml`](contrat/openapi.yaml) (OpenAPI 3.0), la source de vérité entre le back, le web et le mobile. Pour le lire et le modifier, voir [`docs/contrat.md`](docs/contrat.md).
 
-- Toute procédure s'ajoute dans `packages/api/src/routers/` et est exposée via `appRouter`.
-- Toute entrée (`input`) est validée par un schéma Zod ; aucune donnée client n'est de confiance.
-- Utilisez `protectedProcedure` pour tout ce qui nécessite une session, `publicProcedure` sinon.
-- Le contrat d'API (procédures, schémas Zod d'entrée et de sortie, erreurs) doit toujours refléter le code : il se met à jour **dans la même PR** que le changement, jamais après.
-- Un changement d'entrée ou de sortie d'une procédure est un changement de contrat : mettez à jour dans la même PR le front (`apps/web`), le mobile (`apps/native`) s'il consomme l'endpoint, et la documentation (`apps/fumadocs`, carte « User story → Écran → Endpoint » du README).
+- Tout endpoint est d'abord décrit dans le contrat, dans une PR qui ne touche que `contrat/openapi.yaml` (label `api-contract`), puis implémenté dans une PR séparée, mergée après.
+- Côté serveur, un endpoint suit l'[organisation du serveur](#organisation-du-serveur) : route, controller, service.
+- Toute entrée (chemin, query, corps) est validée par un schéma Zod de `apps/server/src/types/` ; aucune donnée client n'est de confiance.
+- Utilisez `requireSession` pour tout ce qui nécessite une session, `requireAdmin` pour l'administration.
+- Le code doit toujours respecter le contrat : le job `contract` de la CI le vérifie à chaque PR.
+- Un changement d'entrée ou de sortie d'un endpoint est un changement de contrat : mettez à jour le front (`apps/web`), le mobile (`apps/native`) s'il consomme l'endpoint, et la documentation (`apps/fumadocs`, carte « User story → Écran → Endpoint » du README).
 - Un contrat qui n'est pas à jour est un motif de refus en review.
 - Un changement cassant doit être signalé dans la description de la PR et dans le commit (`!` ou `BREAKING CHANGE:`).
 - Un changement de schéma de base de données passe par `packages/db` ; décrivez-le dans la PR.
@@ -164,7 +184,7 @@ EVENTSHUB_TAG=dev-3d566f6 docker compose pull server web
 EVENTSHUB_TAG=dev-3d566f6 docker compose up -d --no-build server web
 ```
 
-Sans `EVENTSHUB_TAG`, `docker compose up --build` construit en local comme avant (tag `local`). Réglage du dépôt : la variable `VITE_SERVER_URL` (URL de l'API compilée dans l'image web, `http://localhost:3001` par défaut).
+Sans `EVENTSHUB_TAG`, `docker compose up --build` construit en local comme avant (tag `local`). Réglages du dépôt : les variables `VITE_SERVER_URL_MAIN`, `VITE_SERVER_URL_STAGING` et `VITE_SERVER_URL_DEV` (URL de l'API compilée dans l'image web de chaque branche), avec repli sur `VITE_SERVER_URL` puis sur `http://localhost:3001`.
 
 ### Sécurité (audit et Trivy)
 

@@ -12,7 +12,7 @@ struct URLSessionEventsAPI: EventsAPI {
         self.client = APIClient(baseURL: baseURL, session: session)
     }
 
-    func fetchEvents() async throws -> [Event] {
-        try await client.send("GET", path: "events")
+    func fetchEvents(_ query: EventsQuery) async throws -> [Event] {
+        try await client.send("GET", path: "events", query: query.queryItems)
     }
 }

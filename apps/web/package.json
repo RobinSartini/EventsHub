@@ -16,7 +16,6 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@EventsHub/api": "workspace:*",
     "@EventsHub/auth": "workspace:*",
     "@EventsHub/env": "workspace:*",
     "@base-ui/react": "^1.8.0",
@@ -28,9 +27,6 @@
     "@react-router/serve": "^8.4.0",
     "@tanstack/react-form": "^1.33.0",
     "@tanstack/react-query": "^5.104.1",
-    "@trpc/client": "catalog:",
-    "@trpc/server": "catalog:",
-    "@trpc/tanstack-react-query": "^11.19.0",
     "@types/leaflet": "^1.9.22",
     "better-auth": "catalog:",
     "class-variance-authority": "^0.7.1",

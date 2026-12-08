@@ -15,6 +15,12 @@ export const signInBody = z.object({
   password: z.string().min(1),
 });
 
+export const passwordChangeBody = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
+  revokeOtherSessions: z.boolean().optional(),
+});
+
 export type SignUpBody = z.infer<typeof signUpBody>;
 export type SignInBody = z.infer<typeof signInBody>;
 
@@ -42,3 +48,5 @@ export type RefreshResponse = {
   tokenType: "Bearer";
   expiresIn: number;
 };
+
+export type AuthHandlerBody = { token?: string; message?: string } | null;
