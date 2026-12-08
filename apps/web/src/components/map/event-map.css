@@ -1,5 +1,12 @@
 @import "mapbox-gl/dist/mapbox-gl.css" layer(base);
 
+@media (pointer: coarse) {
+  .mapboxgl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .event-popup .mapboxgl-popup-tip {
   display: none;
 }
