@@ -1,7 +1,10 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.16.0
+  version: 1.16.1
+servers:
+  - url: http://localhost:3000
+    description: Serveur local (`bun dev`)
 paths:
   /events:
     post:
@@ -41,6 +44,7 @@ paths:
         "500":
           description: Erreur interne du serveur.
     get:
+      security: []
       summary: Récupérer la liste des événements
       description: >
         Récupère les événements publiés, avec filtrage optionnel. Triés par date de début croissante,
@@ -144,6 +148,7 @@ paths:
           schema:
             type: integer
             minimum: 0
+            maximum: 1000000
           description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
@@ -1101,6 +1106,7 @@ paths:
 
   /api/auth/sign-up/email:
     post:
+      security: []
       summary: "Inscription d'un utilisateur"
       description: Crée un nouveau compte (rôle `user`, statut `active`) via Better Auth. La session est établie via un cookie httpOnly.
       requestBody:
@@ -1134,6 +1140,7 @@ paths:
 
   /api/auth/sign-in/email:
     post:
+      security: []
       summary: "Connexion d'un utilisateur"
       description: Authentifie un utilisateur via Better Auth. La session est établie via un cookie httpOnly.
       requestBody:
@@ -1254,6 +1261,7 @@ paths:
 
   /api/auth/jwks:
     get:
+      security: []
       summary: "Clés publiques de signature des access tokens"
       description: JSON Web Key Set servant à vérifier les access tokens émis par `/api/auth/refresh`.
       responses:
@@ -1434,11 +1442,13 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
           description: Nombre de places ; `null` ou absent pour un nombre illimité.
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
           default: 0
         isAccessible:
           type: boolean
@@ -1485,6 +1495,7 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
         status:
           type: string
@@ -1492,6 +1503,7 @@ components:
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
@@ -1536,10 +1548,12 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
