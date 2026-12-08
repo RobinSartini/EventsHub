@@ -75,7 +75,6 @@
     "apps/web": {
       "name": "web",
       "dependencies": {
-        "@EventsHub/api": "workspace:*",
         "@EventsHub/auth": "workspace:*",
         "@EventsHub/env": "workspace:*",
         "@base-ui/react": "^1.8.0",
@@ -87,9 +86,6 @@
         "@react-router/serve": "^8.4.0",
         "@tanstack/react-form": "^1.33.0",
         "@tanstack/react-query": "^5.104.1",
-        "@trpc/client": "catalog:",
-        "@trpc/server": "catalog:",
-        "@trpc/tanstack-react-query": "^11.19.0",
         "@types/leaflet": "^1.9.22",
         "better-auth": "catalog:",
         "class-variance-authority": "^0.7.1",
@@ -1043,8 +1039,6 @@
     "@trpc/client": ["@trpc/client@11.29.4", "", { "peerDependencies": { "@trpc/server": "11.29.4", "typescript": ">=5.7.2" } }, "sha512-YPUlKF1SWBsIbafntzv4X92BW53iVw04OQ88RvWhYw0m6QJPk7wwdihY3Yfxj/eHaG5royrj+iz4CiX5kH8xmw=="],
 
     "@trpc/server": ["@trpc/server@11.29.4", "", { "peerDependencies": { "@types/aws-lambda": "*", "@types/express": "*", "@types/ws": "*", "fastify": "*", "next": "*", "typescript": ">=5.7.2" }, "optionalPeers": ["@types/aws-lambda", "@types/express", "@types/ws", "fastify", "next"] }, "sha512-UPBsGC3kBAT9jrTHG0ozvxxwDAm7fcixEPhJf4unxnZ86JwZ/8RjaYwICizvFrgrA2ajr5gSxFaHtTA1ICtTfg=="],
-
-    "@trpc/tanstack-react-query": ["@trpc/tanstack-react-query@11.29.4", "", { "peerDependencies": { "@tanstack/react-query": "^5.106.0", "@trpc/client": "11.29.4", "@trpc/server": "11.29.4", "react": ">=18.2.0", "typescript": ">=5.7.2" } }, "sha512-MUHqLHsNN6A3rUvLkiby5Y4+mJi62u0arkerQ2M1HrR22HIgcoPvFi255RShmoN856JviPWClCJ89xOswdtOmQ=="],
 
     "@ts-morph/common": ["@ts-morph/common@0.27.0", "", { "dependencies": { "fast-glob": "^3.3.3", "minimatch": "^10.0.1", "path-browserify": "^1.0.1" } }, "sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ=="],
 

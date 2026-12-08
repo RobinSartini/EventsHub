@@ -16,8 +16,7 @@ export const list = factory.createHandlers(async (c) => {
 });
 
 export const map = factory.createHandlers(async (c) => {
-  const { bbox } = parseQuery(c, mapEventsQuery);
-  return c.json(await eventService.listInArea(bbox));
+  return c.json(await eventService.listInArea(parseQuery(c, mapEventsQuery)));
 });
 
 export const show = factory.createHandlers(async (c) => {

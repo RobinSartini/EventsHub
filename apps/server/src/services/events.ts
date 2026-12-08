@@ -1,11 +1,12 @@
 import prisma from "@EventsHub/db";
 
 import type {
-  Bbox,
   CreateEventBody,
   EventDates,
+  EventFilters,
   EventWhere,
   ListEventsQuery,
+  MapEventsQuery,
   OrganizerEventBody,
   Position,
   UpdateEventBody,
@@ -38,7 +39,7 @@ function eventFilters({
   accessible,
   kidFriendly,
   maxPriceCents,
-}: ListEventsQuery): EventWhere {
+}: EventFilters): EventWhere {
   return {
     status: "published",
     ...(q && { AND: q.split(/\s+/).map(keywordFilter) }),
@@ -132,10 +133,11 @@ export async function list(query: ListEventsQuery) {
   return { items, total };
 }
 
-export async function listInArea([minLng, minLat, maxLng, maxLat]: Bbox) {
+export async function listInArea(query: MapEventsQuery) {
+  const [minLng, minLat, maxLng, maxLat] = query.bbox;
   return prisma.event.findMany({
     where: {
-      status: "published",
+      ...eventFilters(query),
       latitude: { gte: minLat, lte: maxLat },
       longitude: { gte: minLng, lte: maxLng },
     },
