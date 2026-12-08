@@ -79,7 +79,6 @@ eventhub/
 │   ├── native/     # Mobile: SwiftUI (iOS)
 │   └── fumadocs/   # Documentation
 ├── packages/
-│   ├── api/        # tRPC routers
 │   ├── auth/       # Better Auth
 │   ├── db/         # Prisma schema and client (PostgreSQL)
 │   ├── env/        # Environment variable validation (Zod)
@@ -138,13 +137,14 @@ The scope is optional (`web`, `server`, `api`, `auth`, `db`, `native`, `docs`...
 
 ## API contract
 
-The API is built on **tRPC** and **Zod**: types and validation are shared between back end and front end.
+The API contract is [`contrat/openapi.yaml`](contrat/openapi.yaml) (OpenAPI 3.0), the source of truth between the back end, the web app and the mobile app. To read and change it, see [`docs/contrat.md`](docs/contrat.md).
 
-- Every procedure is added in `packages/api/src/routers/` and exposed through `appRouter`.
-- Every `input` is validated by a Zod schema; never trust client data.
-- Use `protectedProcedure` for anything that needs a session, `publicProcedure` otherwise.
-- The API contract (procedures, input and output Zod schemas, errors) must always match the code: update it **in the same PR** as the change, never afterwards.
-- Changing a procedure's input or output is a contract change: in the same PR, update the front end (`apps/web`), the mobile app (`apps/native`) if it consumes the endpoint, and the documentation (`apps/fumadocs`, the "User story → Screen → Endpoint" map in the README).
+- Every endpoint is first described in the contract, in a PR that only touches `contrat/openapi.yaml` (label `api-contract`), then implemented in a separate PR merged afterwards.
+- On the server, an endpoint follows the [server layout](#server-layout): route, controller, service.
+- Every input (path, query, body) is validated by a Zod schema from `apps/server/src/types/`; never trust client data.
+- Use `requireSession` for anything that needs a session, `requireAdmin` for administration.
+- The code must always match the contract: the CI `contract` job checks it on every PR.
+- Changing an endpoint's input or output is a contract change: update the front end (`apps/web`), the mobile app (`apps/native`) if it consumes the endpoint, and the documentation (`apps/fumadocs`, the "User story → Screen → Endpoint" map in the README).
 - An out-of-date contract is a valid reason to reject a PR in review.
 - A breaking change must be flagged in the PR description and in the commit (`!` or `BREAKING CHANGE:`).
 - Database schema changes go through `packages/db`; describe them in the PR.
