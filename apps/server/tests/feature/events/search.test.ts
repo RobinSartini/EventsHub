@@ -39,7 +39,7 @@ describe("GET /events?q=", () => {
     const res = await get("/events?q=jazz");
 
     expect(res.status).toBe(200);
-    expect(await json<Event[]>(res)).toEqual([{ id: "event-1", name: "Soirée jazz" }]);
+    expect(await json<Event[]>(res)).toEqual([{ id: "event-1", title: "Soirée jazz" }]);
     expect(res.headers.get("X-Total-Count")).toBe("1");
   });
 

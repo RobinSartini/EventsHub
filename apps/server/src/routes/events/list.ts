@@ -129,6 +129,6 @@ export const listEvents: Handler = async (c) => {
           ...event,
           distanceKm: distanceKm(from, event.latitude, event.longitude),
         }))
-      : events,
+      : events.map(({ name, ...event }) => ({ ...event, title: name })),
   );
 };

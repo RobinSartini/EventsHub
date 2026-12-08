@@ -45,8 +45,10 @@ describe("GET /events", () => {
     expect(res.status).toBe(200);
     const events = await json<Event[]>(res);
     expect(events).toHaveLength(2);
+    const { name, ...event } = fakeEvent(1);
     expect(events[0]).toEqual({
-      ...fakeEvent(1),
+      ...event,
+      title: name,
       startDate: "2027-01-01T20:00:00.000Z",
       createdAt: "2026-11-01T00:00:00.000Z",
       updatedAt: "2026-11-01T00:00:00.000Z",
