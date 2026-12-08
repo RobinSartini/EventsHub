@@ -22,12 +22,24 @@ function keywordFilter(term: string): EventWhere {
   };
 }
 
-function eventFilters({ q, category, from, to, city }: ListEventsQuery): EventWhere {
+function eventFilters({
+  q,
+  category,
+  from,
+  to,
+  city,
+  accessible,
+  kidFriendly,
+  maxPriceCents,
+}: ListEventsQuery): EventWhere {
   return {
     status: "published",
     ...(q && { AND: q.split(/\s+/).map(keywordFilter) }),
     ...(category && { category: { is: { OR: [{ slug: category }, { id: category }] } } }),
     ...(city && { city: { equals: city, mode: "insensitive" } }),
+    ...(accessible && { isAccessible: true }),
+    ...(kidFriendly && { isKidFriendly: true }),
+    ...(maxPriceCents !== undefined && { priceCents: { lte: maxPriceCents } }),
     ...((from || to) && {
       startDate: {
         ...(from && { gte: from }),
@@ -55,25 +67,31 @@ function distanceKm(from: Position, latitude: number | null, longitude: number |
 }
 
 // shortcut: sorts every matching event in memory, move the ORDER BY to SQL (PostGIS) past ~10k events
-async function pageByDistance(where: EventWhere, from: Position, page: number, pageSize: number) {
+async function pageAround(
+  where: EventWhere,
+  from: Position,
+  { sort, radius, page, pageSize }: ListEventsQuery,
+) {
   const candidates = await prisma.event.findMany({
     where,
     select: { id: true, latitude: true, longitude: true, startDate: true },
   });
-  const ids = candidates
+  const matches = candidates
     .map((event) => ({ ...event, distance: distanceKm(from, event.latitude, event.longitude) }))
+    .filter(
+      (event) => radius === undefined || (event.distance !== null && event.distance <= radius),
+    )
     .sort(
       (a, b) =>
-        (a.distance ?? Infinity) - (b.distance ?? Infinity) ||
+        (sort === "distance" ? (a.distance ?? Infinity) - (b.distance ?? Infinity) : 0) ||
         a.startDate.getTime() - b.startDate.getTime() ||
         a.id.localeCompare(b.id),
-    )
-    .slice((page - 1) * pageSize, page * pageSize)
-    .map((event) => event.id);
+    );
+  const ids = matches.slice((page - 1) * pageSize, page * pageSize).map((event) => event.id);
 
   const events = await prisma.event.findMany({ where: { id: { in: ids } }, select: eventSelect });
   const byId = new Map(events.map((event) => [event.id, event]));
-  return { events: ids.flatMap((id) => byId.get(id) ?? []), total: candidates.length };
+  return { events: ids.flatMap((id) => byId.get(id) ?? []), total: matches.length };
 }
 
 async function pageByDate(where: EventWhere, page: number, pageSize: number) {
@@ -95,13 +113,13 @@ export const listEvents: Handler = async (c) => {
   if (!parsed.success) {
     throw validationError("Invalid query", parsed.error);
   }
-  const { page, pageSize, sort, lat, lng } = parsed.data;
+  const { page, pageSize, sort, lat, lng, radius } = parsed.data;
   const where = eventFilters(parsed.data);
   const from = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
 
   const { events, total } =
-    sort === "distance" && from
-      ? await pageByDistance(where, from, page, pageSize)
+    from && (sort === "distance" || radius !== undefined)
+      ? await pageAround(where, from, parsed.data)
       : await pageByDate(where, page, pageSize);
 
   c.header("X-Total-Count", String(total));
