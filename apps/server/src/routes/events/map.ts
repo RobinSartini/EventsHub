@@ -4,6 +4,7 @@ import type { Handler } from "hono";
 import { mapEventsQuery } from "@/types/events";
 import { validationError } from "@/errors";
 import { eventSelect } from "@/routes/events/event-select";
+import { eventFilters } from "@/routes/events/list";
 
 export const mapEvents: Handler = async (c) => {
   const parsed = mapEventsQuery.safeParse(c.req.query());
@@ -14,7 +15,7 @@ export const mapEvents: Handler = async (c) => {
 
   const events = await prisma.event.findMany({
     where: {
-      status: "published",
+      ...eventFilters(parsed.data),
       latitude: { gte: minLat, lte: maxLat },
       longitude: { gte: minLng, lte: maxLng },
     },

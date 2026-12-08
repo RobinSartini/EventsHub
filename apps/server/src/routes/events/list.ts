@@ -22,7 +22,7 @@ function keywordFilter(term: string): EventWhere {
   };
 }
 
-function eventFilters({
+export function eventFilters({
   q,
   category,
   from,
@@ -31,7 +31,7 @@ function eventFilters({
   accessible,
   kidFriendly,
   maxPriceCents,
-}: ListEventsQuery): EventWhere {
+}: Partial<ListEventsQuery>): EventWhere {
   return {
     status: "published",
     ...(q && { AND: q.split(/\s+/).map(keywordFilter) }),
