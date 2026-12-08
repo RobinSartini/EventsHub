@@ -106,7 +106,7 @@ git clone https://github.com/RobinSartini/EventsHub.git && cd EventsHub && bun i
 - [Node.js](https://nodejs.org) 24, utilisé par le build du front (`bun run build`)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) pour la base PostgreSQL locale
 - Git
-- Pour la carte du front : un token public Mapbox (`pk.`), gratuit sur [mapbox.com](https://account.mapbox.com/access-tokens/), à mettre dans `VITE_MAPBOX_TOKEN` de `apps/web/.env`. Sans token, la carte affiche un message et le reste du site fonctionne
+- Pour la carte du front : un token public Mapbox (`pk.`), gratuit sur [mapbox.com](https://account.mapbox.com/access-tokens/), à mettre dans `VITE_MAPBOX_TOKEN` de `apps/web/.env`. Sans token, la carte affiche un message et le reste du site fonctionne. Pour l'image Docker locale, exportez-le dans le shell avant `docker compose up --build`
 - Pour l'app mobile uniquement : macOS, Xcode et [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
 #### 1. Installer
@@ -127,7 +127,7 @@ bun dev
 
 Cette commande fait tout, à chaque lancement :
 
-1. crée `.env` (identifiants PostgreSQL et token Mapbox pour Docker), `apps/server/.env` (configuration de l'API) et `apps/web/.env` (adresse de l'API, token Mapbox) à partir de leur `.env.example` s'ils n'existent pas, ou leur ajoute les variables manquantes sans toucher aux valeurs existantes. Les valeurs par défaut fonctionnent en local ;
+1. crée `.env` (identifiants PostgreSQL pour Docker), `apps/server/.env` (configuration de l'API) et `apps/web/.env` (adresse de l'API, token Mapbox) à partir de leur `.env.example` s'ils n'existent pas, ou leur ajoute les variables manquantes sans toucher aux valeurs existantes. Les valeurs par défaut fonctionnent en local ;
 2. démarre PostgreSQL dans Docker (port 5432) et attend qu'il soit prêt ;
 3. applique le schéma Prisma à la base ;
 4. ajoute les données de démonstration (4 catégories, 30 événements) si la base ne contient aucun événement ;
