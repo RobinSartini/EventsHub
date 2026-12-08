@@ -1,7 +1,10 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.13.0
+  version: 1.18.0
+servers:
+  - url: http://localhost:3000
+    description: Serveur local (`bun dev`)
 paths:
   /events:
     post:
@@ -41,6 +44,7 @@ paths:
         "500":
           description: Erreur interne du serveur.
     get:
+      security: []
       summary: Récupérer la liste des événements
       description: >
         Récupère les événements publiés, avec filtrage optionnel. Triés par date de début croissante,
@@ -144,6 +148,7 @@ paths:
           schema:
             type: integer
             minimum: 0
+            maximum: 1000000
           description: Garde les événements dont `priceCents` est inférieur ou égal. `0` pour les gratuits.
         - $ref: "#/components/parameters/Page"
         - name: pageSize
@@ -230,7 +235,8 @@ paths:
     get:
       summary: Récupérer la fiche d'un événement
       description: >
-        Renvoie un événement par son id, publié ou annulé (`status` permet d'afficher l'annulation).
+        Renvoie un événement par son id, publié ou annulé (`status` permet d'afficher l'annulation),
+        avec ses places restantes (`remainingSeats`).
         Public, sans authentification.
       security: []
       parameters:
@@ -246,6 +252,100 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Event"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+    patch:
+      summary: Modifier mon événement
+      description: >
+        Réservé à l'organisateur de l'événement. Au moins un champ est requis ; le statut ne se change
+        pas ici (voir `POST /events/{id}/cancel`).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizerEventUpdate"
+      responses:
+        "200":
+          description: Événement modifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          description: Corps invalide, `endDate` avant `startDate` ou catégorie inconnue.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/{id}/cancel:
+    post:
+      summary: Annuler mon événement
+      description: >
+        Réservé à l'organisateur. Passe l'événement en `status: "cancelled"` : il quitte `GET /events`
+        mais reste visible par `GET /events/{id}`. Annuler un événement déjà annulé ne change rien.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Événement annulé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Événement introuvable.
           content:
@@ -896,8 +996,354 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /events/{id}/registrations:
+    post:
+      summary: M'inscrire à un événement
+      description: >
+        Inscrit l'utilisateur connecté à l'événement. Seul un événement publié et pas encore commencé
+        accepte des inscriptions, une seule fois par utilisateur, et dans la limite de `capacity`
+        (`null` : illimité). Quand deux personnes prennent la dernière place en même temps, une seule
+        inscription réussit.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Inscription créée.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Événement annulé, déjà commencé, complet, ou utilisateur déjà inscrit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+    get:
+      summary: Voir les inscrits de mon événement
+      description: >
+        Les inscrits de l'événement, du premier au dernier inscrit, avec leur nom, leur email et le
+        scan de leur billet. Réservé à l'organisateur. Sans pagination.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Liste des inscrits.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attendee"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/{id}/registrations/export:
+    get:
+      summary: Exporter les inscrits en CSV
+      description: >
+        Tous les inscrits de l'événement en CSV (UTF-8 avec BOM, séparateur `,`), en pièce jointe :
+        colonnes `nom`, `email`, `inscrit_le`, `scanne_le` (dates ISO 8601, vide si non scanné).
+        Réservé à l'organisateur.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fichier CSV des inscrits.
+          content:
+            text/csv:
+              schema:
+                type: string
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /registrations/{id}:
+    delete:
+      summary: Me désinscrire
+      description: >
+        Supprime l'inscription de l'utilisateur connecté, ce qui libère sa place. Seul l'inscrit peut
+        supprimer son inscription.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Inscription supprimée.
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'inscription appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Inscription introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /me/registrations:
+    get:
+      summary: Récupérer mes inscriptions
+      description: >
+        Les inscriptions de l'utilisateur connecté, de la plus récente à la plus ancienne, avec leur
+        événement (annulé compris). Sans pagination. Tableau vide s'il n'y en a aucune.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Liste des inscriptions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Registration"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /tickets/{id}:
+    get:
+      summary: Récupérer mon billet
+      description: >
+        Le billet de l'inscription `id` (même id que l'inscription), avec son QR code. Réservé à l'inscrit.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Billet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Le billet appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Billet introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /tickets/{id}/pdf:
+    get:
+      summary: Télécharger mon billet en PDF
+      description: >
+        Le billet en PDF (événement, date, lieu, titulaire, QR code), en pièce jointe. Réservé à l'inscrit.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Billet en PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Le billet appartient à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Billet introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /tickets/{id}/scan:
+    post:
+      summary: Scanner un billet à l'entrée
+      description: >
+        Marque le billet comme utilisé. Réservé à l'organisateur de l'événement. Le QR code contient
+        `<id>.<signature>` : l'organisateur met l'id dans le chemin et tout le contenu du QR dans `code`.
+        La signature est vérifiée avant tout, donc un QR fabriqué à partir du seul id est refusé.
+        Un billet ne se scanne qu'une fois, et jamais pour un événement annulé.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: Contenu complet du QR code du billet.
+                  example: "tkt_1.3q2Xb0fJ8mZkqTn1kR5c1yE9wQ7pVb4sX2aL6dHjN0o"
+      responses:
+        "200":
+          description: Billet validé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          description: Corps invalide, ou `code` qui ne correspond pas au billet (QR falsifié).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: L'utilisateur n'est pas l'organisateur de l'événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Billet introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Billet déjà scanné, ou événement annulé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /api/auth/sign-up/email:
     post:
+      security: []
       summary: "Inscription d'un utilisateur"
       description: Crée un nouveau compte (rôle `user`, statut `active`) via Better Auth. La session est établie via un cookie httpOnly.
       requestBody:
@@ -931,6 +1377,7 @@ paths:
 
   /api/auth/sign-in/email:
     post:
+      security: []
       summary: "Connexion d'un utilisateur"
       description: Authentifie un utilisateur via Better Auth. La session est établie via un cookie httpOnly.
       requestBody:
@@ -1051,6 +1498,7 @@ paths:
 
   /api/auth/jwks:
     get:
+      security: []
       summary: "Clés publiques de signature des access tokens"
       description: JSON Web Key Set servant à vérifier les access tokens émis par `/api/auth/refresh`.
       responses:
@@ -1160,6 +1608,13 @@ components:
           description: >
             Distance en kilomètres depuis `lat`/`lng`. Présent seulement quand la position est fournie ;
             `null` si l'événement n'a pas de coordonnées.
+        remainingSeats:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >
+            Places restantes : `capacity` moins le nombre d'inscriptions, jamais négatif. Présent
+            seulement dans `GET /events/{id}` ; `null` si la capacité est illimitée.
 
     Category:
       type: object
@@ -1224,11 +1679,13 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
           description: Nombre de places ; `null` ou absent pour un nombre illimité.
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
           default: 0
         isAccessible:
           type: boolean
@@ -1275,6 +1732,7 @@ components:
         capacity:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
         status:
           type: string
@@ -1282,6 +1740,57 @@ components:
         priceCents:
           type: integer
           minimum: 0
+          maximum: 1000000
+        isAccessible:
+          type: boolean
+        isKidFriendly:
+          type: boolean
+
+    OrganizerEventUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Les champs de `EventUpdate`, sans `status`.
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+        categoryId:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          minLength: 1
+        city:
+          type: string
+          minLength: 1
+        latitude:
+          type: number
+          format: float
+          nullable: true
+        longitude:
+          type: number
+          format: float
+          nullable: true
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+        priceCents:
+          type: integer
+          minimum: 0
+          maximum: 1000000
         isAccessible:
           type: boolean
         isKidFriendly:
@@ -1362,6 +1871,80 @@ components:
         password:
           type: string
           format: password
+
+    Registration:
+      type: object
+      required: [id, eventId, userId, createdAt, event]
+      properties:
+        id:
+          type: string
+          example: "cuid_reg123"
+        eventId:
+          type: string
+        userId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        event:
+          $ref: "#/components/schemas/Event"
+
+    Attendee:
+      type: object
+      required: [id, createdAt, scannedAt, user]
+      properties:
+        id:
+          type: string
+          description: Id de l'inscription (et du billet).
+        createdAt:
+          type: string
+          format: date-time
+        scannedAt:
+          type: string
+          format: date-time
+          nullable: true
+        user:
+          type: object
+          required: [id, name, email]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+
+    Ticket:
+      type: object
+      required: [id, eventId, userId, holderName, createdAt, scannedAt, qrCode, event]
+      properties:
+        id:
+          type: string
+          description: Id du billet, identique à celui de l'inscription.
+        eventId:
+          type: string
+        userId:
+          type: string
+        holderName:
+          type: string
+          description: Nom du titulaire, affiché sur le billet.
+        createdAt:
+          type: string
+          format: date-time
+        scannedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date du scan à l'entrée ; `null` tant que le billet n'a pas servi.
+        qrCode:
+          type: string
+          description: >
+            QR code du billet en image SVG, sous forme de data URL à mettre dans un `<img src>`. Il encode
+            `<id>.<signature>`, signé par le serveur.
+          example: "data:image/svg+xml;base64,PHN2Zy..."
+        event:
+          $ref: "#/components/schemas/Event"
 
     Session:
       type: object

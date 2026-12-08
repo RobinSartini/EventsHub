@@ -59,6 +59,7 @@ Variables d'environnement du serveur (`apps/server/.env.example`) :
 | `DATABASE_URL`                           | Connexion PostgreSQL                      |
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | Authentification (secret de 32 car. min.) |
 | `CORS_ORIGIN`                            | Origine autorisée du front                |
+| `SMTP_URL` / `MAIL_FROM`                 | Envoi des emails (Mailpit par défaut)     |
 
 Ces variables sont validées par Zod dans `packages/env` : toute nouvelle variable s'y déclare et s'ajoute au `.env.example` **et** à la section `env` de `.github/workflows/ci.yml`. Ne committez jamais un `.env`.
 
@@ -164,7 +165,7 @@ EVENTSHUB_TAG=dev-3d566f6 docker compose pull server web
 EVENTSHUB_TAG=dev-3d566f6 docker compose up -d --no-build server web
 ```
 
-Sans `EVENTSHUB_TAG`, `docker compose up --build` construit en local comme avant (tag `local`). Réglage du dépôt : la variable `VITE_SERVER_URL` (URL de l'API compilée dans l'image web, `http://localhost:3001` par défaut).
+Sans `EVENTSHUB_TAG`, `docker compose up --build` construit en local comme avant (tag `local`). Réglages du dépôt : les variables `VITE_SERVER_URL_MAIN`, `VITE_SERVER_URL_STAGING` et `VITE_SERVER_URL_DEV` (URL de l'API compilée dans l'image web de chaque branche), avec repli sur `VITE_SERVER_URL` puis sur `http://localhost:3001`.
 
 ### Sécurité (audit et Trivy)
 

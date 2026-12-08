@@ -60,3 +60,5 @@ temp
 graft/
 graft/.cache/
 graft/.graph/
+
+.schemathesis/

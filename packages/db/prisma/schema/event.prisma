@@ -44,13 +44,15 @@ model Event {
 }
 
 model Ticket {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   eventId   String
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  scannedAt DateTime?
 
+  @@unique([userId, eventId])
   @@index([eventId])
   @@index([userId])
   @@map("ticket")

@@ -26,6 +26,8 @@ L'authentification passe par le cookie de session posé par Better Auth. Les rou
 | `DELETE` | `/me/favorites/{eventId}` | connecté | Retirer un favori                  |
 | `GET`    | `/users`                  | admin    | Liste des utilisateurs             |
 | `PATCH`  | `/users/{id}`             | admin    | Modifier le rôle ou le statut      |
+| `PATCH`  | `/events/{id}`            | connecté | Modifier mon événement             |
+| `POST`   | `/events/{id}/cancel`     | connecté | Annuler mon événement              |
 | `GET`    | `/admin/events`           | admin    | Liste de tous les événements       |
 | `PATCH`  | `/admin/events/{id}`      | admin    | Modifier n'importe quel événement  |
 | `DELETE` | `/admin/events/{id}`      | admin    | Supprimer n'importe quel événement |
@@ -36,3 +38,20 @@ Pour explorer l'API sans lancer le serveur, démarrez un mock à partir du contr
 ```bash
 npx @stoplight/prism-cli mock contrat/openapi.yaml -p 4010
 ```
+
+## Inscriptions
+
+Une inscription est un billet (modèle `Ticket`) : son id sert aussi d'id de billet.
+
+| Méthode  | Route                               | Accès        | Rôle                         |
+| -------- | ----------------------------------- | ------------ | ---------------------------- |
+| `POST`   | `/events/{id}/registrations`        | connecté     | M'inscrire                   |
+| `GET`    | `/events/{id}/registrations`        | organisateur | Voir les inscrits            |
+| `GET`    | `/events/{id}/registrations/export` | organisateur | Exporter les inscrits en CSV |
+| `DELETE` | `/registrations/{id}`               | inscrit      | Me désinscrire               |
+| `GET`    | `/me/registrations`                 | connecté     | Mes inscriptions             |
+| `GET`    | `/tickets/{id}`                     | inscrit      | Mon billet avec son QR code  |
+| `GET`    | `/tickets/{id}/pdf`                 | inscrit      | Mon billet en PDF            |
+| `POST`   | `/tickets/{id}/scan`                | organisateur | Scanner un billet à l'entrée |
+
+Le QR code d'un billet contient `<id>.<signature>` : la signature est calculée par le serveur, donc connaître l'id d'un billet ne suffit pas à fabriquer un QR valide. Pour scanner, l'organisateur envoie le contenu du QR dans le corps (`{ "code": "..." }`) : un code invalide est refusé (400), comme un billet d'événement annulé (409).
