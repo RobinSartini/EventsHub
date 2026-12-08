@@ -165,7 +165,7 @@ EVENTSHUB_TAG=dev-3d566f6 docker compose pull server web
 EVENTSHUB_TAG=dev-3d566f6 docker compose up -d --no-build server web
 ```
 
-Sans `EVENTSHUB_TAG`, `docker compose up --build` construit en local comme avant (tag `local`). Réglage du dépôt : la variable `VITE_SERVER_URL` (URL de l'API compilée dans l'image web, `http://localhost:3001` par défaut).
+Sans `EVENTSHUB_TAG`, `docker compose up --build` construit en local comme avant (tag `local`). Réglages du dépôt : les variables `VITE_SERVER_URL_MAIN`, `VITE_SERVER_URL_STAGING` et `VITE_SERVER_URL_DEV` (URL de l'API compilée dans l'image web de chaque branche), avec repli sur `VITE_SERVER_URL` puis sur `http://localhost:3001`.
 
 ### Sécurité (audit et Trivy)
 
