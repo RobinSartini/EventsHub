@@ -77,7 +77,6 @@ eventhub/
 │   ├── native/     # Mobile : SwiftUI (iOS)
 │   └── fumadocs/   # Documentation
 ├── packages/
-│   ├── api/        # Routers tRPC
 │   ├── auth/       # Better Auth
 │   ├── db/         # Schéma et client Prisma (PostgreSQL)
 │   ├── env/        # Validation des variables d'environnement (Zod)
@@ -137,13 +136,14 @@ Le scope est facultatif (`web`, `server`, `api`, `auth`, `db`, `native`, `docs`.
 
 ## Contrat d'API
 
-L'API repose sur **tRPC** et **Zod** : les types et la validation sont partagés entre le back et le front.
+Le contrat d'API est [`contrat/openapi.yaml`](contrat/openapi.yaml) (OpenAPI 3.0), la source de vérité entre le back, le web et le mobile. Pour le lire et le modifier, voir [`docs/contrat.md`](docs/contrat.md).
 
-- Toute procédure s'ajoute dans `packages/api/src/routers/` et est exposée via `appRouter`.
-- Toute entrée (`input`) est validée par un schéma Zod ; aucune donnée client n'est de confiance.
-- Utilisez `protectedProcedure` pour tout ce qui nécessite une session, `publicProcedure` sinon.
-- Le contrat d'API (procédures, schémas Zod d'entrée et de sortie, erreurs) doit toujours refléter le code : il se met à jour **dans la même PR** que le changement, jamais après.
-- Un changement d'entrée ou de sortie d'une procédure est un changement de contrat : mettez à jour dans la même PR le front (`apps/web`), le mobile (`apps/native`) s'il consomme l'endpoint, et la documentation (`apps/fumadocs`, carte « User story → Écran → Endpoint » du README).
+- Tout endpoint est d'abord décrit dans le contrat, dans une PR qui ne touche que `contrat/openapi.yaml` (label `api-contract`), puis implémenté dans une PR séparée, mergée après.
+- Côté serveur, un endpoint suit l'[organisation du serveur](#organisation-du-serveur) : route, controller, service.
+- Toute entrée (chemin, query, corps) est validée par un schéma Zod de `apps/server/src/types/` ; aucune donnée client n'est de confiance.
+- Utilisez `requireSession` pour tout ce qui nécessite une session, `requireAdmin` pour l'administration.
+- Le code doit toujours respecter le contrat : le job `contract` de la CI le vérifie à chaque PR.
+- Un changement d'entrée ou de sortie d'un endpoint est un changement de contrat : mettez à jour le front (`apps/web`), le mobile (`apps/native`) s'il consomme l'endpoint, et la documentation (`apps/fumadocs`, carte « User story → Écran → Endpoint » du README).
 - Un contrat qui n'est pas à jour est un motif de refus en review.
 - Un changement cassant doit être signalé dans la description de la PR et dans le commit (`!` ou `BREAKING CHANGE:`).
 - Un changement de schéma de base de données passe par `packages/db` ; décrivez-le dans la PR.
