@@ -6,7 +6,7 @@ import { ApiError, unauthorized } from "@/errors";
 import { factory } from "@/lib/factory";
 import { requireSession } from "@/middleware/require-session";
 import { validateBody } from "@/middleware/validate-body";
-import { signInBody, signUpBody } from "@/types/auth";
+import { passwordChangeBody, signInBody, signUpBody } from "@/types/auth";
 
 const forwardToAuth = factory.createHandlers((c) => auth.handler(c.req.raw));
 
@@ -50,9 +50,27 @@ const forwardWithSession = factory.createHandlers(async (c) => {
   return c.json(toAuthResponse(found as AuthSession));
 });
 
+const forwardWithoutBody = factory.createHandlers(async (c) => {
+  const res = await auth.handler(c.req.raw);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as AuthHandlerBody;
+    throw new ApiError(res.status, body?.message ?? "Authentication failed");
+  }
+  for (const cookie of res.headers.getSetCookie()) {
+    c.header("Set-Cookie", cookie, { append: true });
+  }
+  return c.body(null, 200);
+});
+
 export const signUp = factory.createHandlers(validateBody(signUpBody), ...forwardWithSession);
 
 export const signIn = factory.createHandlers(validateBody(signInBody), ...forwardWithSession);
+
+export const changePassword = factory.createHandlers(
+  requireSession,
+  validateBody(passwordChangeBody),
+  ...forwardWithoutBody,
+);
 
 export const signOut = factory.createHandlers(requireSession, ...forwardToAuth);
 
