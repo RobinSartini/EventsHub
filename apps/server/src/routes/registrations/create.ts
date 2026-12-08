@@ -19,13 +19,18 @@ export const register: Handler<
 
   const registration = await prisma
     .$transaction(async (tx) => {
-      const [event] = await tx.$queryRaw<{ status: string; capacity: number | null }[]>`
-        SELECT status, capacity FROM event WHERE id = ${eventId} FOR UPDATE`;
+      const [event] = await tx.$queryRaw<
+        { status: string; capacity: number | null; startDate: Date }[]
+      >`
+        SELECT status, capacity, "startDate" FROM event WHERE id = ${eventId} FOR UPDATE`;
       if (!event) {
         throw notFound("Event");
       }
       if (event.status === "cancelled") {
         throw conflict("Event is cancelled");
+      }
+      if (event.startDate <= new Date()) {
+        throw conflict("Event has already started");
       }
       const taken = await tx.ticket.count({ where: { eventId } });
       if (remainingSeats(event.capacity, taken) === 0) {

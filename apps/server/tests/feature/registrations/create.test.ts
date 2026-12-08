@@ -10,8 +10,12 @@ const lockEvent = vi.mocked(prisma.$queryRaw);
 const countTickets = vi.mocked(prisma.ticket.count);
 const create = vi.mocked(prisma.ticket.create);
 
-function lockedEvent(event: { status: string; capacity: number | null } | undefined) {
-  lockEvent.mockResolvedValue((event ? [event] : []) as never);
+const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+function lockedEvent(
+  event: { status: string; capacity: number | null; startDate?: Date } | undefined,
+) {
+  lockEvent.mockResolvedValue((event ? [{ startDate: tomorrow, ...event }] : []) as never);
 }
 
 beforeEach(() => {
@@ -91,6 +95,17 @@ describe("POST /events/:id/registrations", () => {
 
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "Event is cancelled" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  test("an event that has already started refuses registrations with 409", async () => {
+    const { cookie } = await signInAs("user");
+    lockedEvent({ status: "published", capacity: null, startDate: new Date(Date.now() - 60_000) });
+
+    const res = await post("/events/evt_1/registrations", undefined, cookie);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "Event has already started" });
     expect(create).not.toHaveBeenCalled();
   });
 
