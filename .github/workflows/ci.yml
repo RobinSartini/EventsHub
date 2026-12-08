@@ -187,7 +187,9 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: scan:${{ matrix.app }}
-          build-args: VITE_SERVER_URL=${{ steps.api.outputs.url }}
+          build-args: |
+            VITE_SERVER_URL=${{ steps.api.outputs.url }}
+            VITE_MAPBOX_TOKEN=${{ vars.VITE_MAPBOX_TOKEN }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
@@ -212,6 +214,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          build-args: VITE_SERVER_URL=${{ steps.api.outputs.url }}
+          build-args: |
+            VITE_SERVER_URL=${{ steps.api.outputs.url }}
+            VITE_MAPBOX_TOKEN=${{ vars.VITE_MAPBOX_TOKEN }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
