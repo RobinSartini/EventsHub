@@ -1,10 +1,16 @@
 import prisma from "@EventsHub/db";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { sendRegistrationConfirmation } from "@/mail/registration-confirmation";
 import { registrationSelect } from "@/routes/registrations/registration-select";
 
 import { post, signInAs } from "@tests/helpers";
 
+vi.mock("@/mail/registration-confirmation", () => ({
+  sendRegistrationConfirmation: vi.fn(),
+}));
+
+const sendConfirmation = vi.mocked(sendRegistrationConfirmation);
 const transaction = vi.mocked(prisma.$transaction);
 const lockEvent = vi.mocked(prisma.$queryRaw);
 const countTickets = vi.mocked(prisma.ticket.count);
@@ -24,6 +30,7 @@ beforeEach(() => {
   lockedEvent({ status: "published", capacity: 2 });
   countTickets.mockResolvedValue(1);
   create.mockResolvedValue({ id: "reg_1", eventId: "evt_1" } as never);
+  sendConfirmation.mockResolvedValue();
 });
 
 describe("POST /events/:id/registrations", () => {
@@ -38,6 +45,35 @@ describe("POST /events/:id/registrations", () => {
       data: { eventId: "evt_1", userId: id },
       select: registrationSelect,
     });
+  });
+
+  test("a confirmation email is sent after a successful registration", async () => {
+    const { cookie } = await signInAs("user");
+
+    await post("/events/evt_1/registrations", undefined, cookie);
+
+    expect(sendConfirmation).toHaveBeenCalledWith({ id: "reg_1", eventId: "evt_1" });
+  });
+
+  test("a failed email does not cancel the registration", async () => {
+    const { cookie } = await signInAs("user");
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sendConfirmation.mockRejectedValue(new Error("SMTP down"));
+
+    const res = await post("/events/evt_1/registrations", undefined, cookie);
+    await vi.waitFor(() => expect(logError).toHaveBeenCalled());
+
+    expect(res.status).toBe(201);
+    logError.mockRestore();
+  });
+
+  test("no email is sent when the registration fails", async () => {
+    const { cookie } = await signInAs("user");
+    countTickets.mockResolvedValue(2);
+
+    await post("/events/evt_1/registrations", undefined, cookie);
+
+    expect(sendConfirmation).not.toHaveBeenCalled();
   });
 
   test("the event row is locked inside the transaction before seats are counted", async () => {

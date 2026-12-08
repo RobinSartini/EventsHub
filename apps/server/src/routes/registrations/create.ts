@@ -4,6 +4,7 @@ import type { Handler } from "hono";
 import type { SessionVariables } from "@/middleware/require-session";
 
 import { conflict, notFound } from "@/errors";
+import { sendRegistrationConfirmation } from "@/mail/registration-confirmation";
 import { registrationSelect } from "@/routes/registrations/registration-select";
 import { remainingSeats } from "@/routes/registrations/seats";
 
@@ -41,5 +42,8 @@ export const register: Handler<
     .catch((error: unknown) => {
       throw isUniqueViolation(error) ? conflict("Already registered") : error;
     });
+  sendRegistrationConfirmation(registration).catch((error: unknown) => {
+    console.error("Registration confirmation email failed:", error);
+  });
   return c.json(registration, 201);
 };
