@@ -1,0 +1,11 @@
+@import "mapbox-gl/dist/mapbox-gl.css" layer(base);
+
+.event-popup .mapboxgl-popup-tip {
+  display: none;
+}
+
+.event-popup .mapboxgl-popup-content {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
