@@ -5,3 +5,4 @@ import { requireSession } from "@/middleware/require-session";
 export const meRoutes = sessionFactory.createApp();
 
 meRoutes.get("/", requireSession, ...meController.show);
+meRoutes.patch("/", requireSession, ...meController.update);
