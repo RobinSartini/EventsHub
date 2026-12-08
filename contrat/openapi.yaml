@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 1.19.0
+  version: 2.0.0
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -1879,6 +1879,7 @@ components:
         name:
           type: string
           minLength: 2
+          maxLength: 100
         email:
           type: string
           format: email
@@ -2088,6 +2089,7 @@ components:
         name:
           type: string
           minLength: 2
+          maxLength: 100
         image:
           type: string
           format: uri
