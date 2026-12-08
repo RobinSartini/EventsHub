@@ -152,7 +152,10 @@ function ViewToggle({ view, onToggle }: Readonly<{ view: HomeView; onToggle: () 
     <Button
       variant="inverse"
       onClick={onToggle}
-      className="fixed bottom-6 left-1/2 z-20 -translate-x-1/2"
+      className={cn(
+        "bottom-6 left-1/2 z-20 -translate-x-1/2",
+        view === "map" ? "absolute" : "fixed",
+      )}
     >
       {label}
       <Icon data-icon="inline-end" />
@@ -269,15 +272,17 @@ export default function Home() {
         </div>
       </div>
 
-      <ViewToggle view={view} onToggle={toggleView} />
-
       {view === "map" ? (
-        <main className="relative min-h-[420px] flex-1">
+        <main className="relative min-h-0 flex-1">
           <h1 className="sr-only">Carte des événements</h1>
+          <ViewToggle view={view} onToggle={toggleView} />
           <MapView token={env.VITE_MAPBOX_TOKEN} />
         </main>
       ) : (
-        <ListView search={search} onClear={clearAll} />
+        <>
+          <ViewToggle view={view} onToggle={toggleView} />
+          <ListView search={search} onClear={clearAll} />
+        </>
       )}
     </div>
   );

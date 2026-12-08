@@ -39,7 +39,8 @@ type Selection = { spot: Single<MapEventPin>; fromKeyboard: boolean };
 type SpotClick = (spot: Spot<MapEventPin>, event: MarkerEvent<MouseEvent>) => void;
 
 const OVERLAYS = { top: 16, right: 64, bottom: 96, left: 16 };
-const FRANCE = { longitude: 2.35, latitude: 46.6, zoom: 5, padding: OVERLAYS };
+const FRANCE: BoundingBox = [-5.2, 41.3, 9.6, 51.1];
+const START = { bounds: FRANCE, padding: OVERLAYS, fitBoundsOptions: { padding: OVERLAYS } };
 const lightPreset = (theme: string | undefined) => (theme === "dark" ? "dusk" : "day");
 
 const FRENCH_CONTROLS = {
@@ -202,7 +203,7 @@ export default function EventMap({ token, events, onAreaChange }: Readonly<Event
       ref={mapRef}
       reuseMaps
       mapboxAccessToken={token}
-      initialViewState={FRANCE}
+      initialViewState={START}
       language="fr"
       locale={FRENCH_CONTROLS}
       mapStyle="mapbox://styles/mapbox/standard"
