@@ -25,7 +25,7 @@ export async function stripeRequest<T>(
       ...(method === "POST" && { "Content-Type": "application/x-www-form-urlencoded" }),
       ...headers,
     },
-    body: method === "POST" ? query : undefined,
+    ...(method === "POST" && { body: query }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => undefined);
   if (res?.status === 404) {
