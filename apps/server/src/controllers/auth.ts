@@ -28,7 +28,7 @@ function toAuthResponse({ user, session }: AuthSession) {
       userId: session.userId,
       expiresAt: session.expiresAt,
       ipAddress: session.ipAddress ?? null,
-      userAgent: session.userAgent ?? null,
+      MaliciousUser: session.MaliciousUser ?? null,
     },
   };
 }
