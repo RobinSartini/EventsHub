@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EventsHub API
-  version: 2.0.0
+  version: 3.0.0
 servers:
   - url: http://localhost:3000
     description: Serveur local (`bun dev`)
@@ -1048,7 +1048,8 @@ paths:
         Inscrit l'utilisateur connecté à l'événement. Seul un événement publié et pas encore commencé
         accepte des inscriptions, une seule fois par utilisateur, et dans la limite de `capacity`
         (`null` : illimité). Quand deux personnes prennent la dernière place en même temps, une seule
-        inscription réussit.
+        inscription réussit. Réservé aux événements gratuits : un événement dont un tarif est payant
+        (voir `GET /events/{id}/tariffs`) se réserve par `POST /events/{id}/orders`.
       security:
         - cookieAuth: []
       parameters:
@@ -1077,7 +1078,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Événement annulé, déjà commencé, complet, ou utilisateur déjà inscrit.
+          description: Événement annulé, déjà commencé, complet ou payant, ou utilisateur déjà inscrit.
           content:
             application/json:
               schema:
@@ -1089,7 +1090,8 @@ paths:
       summary: Voir les inscrits de mon événement
       description: >
         Les inscrits de l'événement, du premier au dernier inscrit, avec leur nom, leur email et le
-        scan de leur billet. Réservé à l'organisateur. Sans pagination.
+        scan de leur billet. Réservé à l'organisateur. Sans pagination. Une ligne par billet : un
+        inscrit qui a commandé plusieurs billets apparaît plusieurs fois.
       security:
         - cookieAuth: []
       parameters:
@@ -1134,7 +1136,7 @@ paths:
       description: >
         Tous les inscrits de l'événement en CSV (UTF-8 avec BOM, séparateur `,`), en pièce jointe :
         colonnes `nom`, `email`, `inscrit_le`, `scanne_le` (dates ISO 8601, vide si non scanné).
-        Réservé à l'organisateur.
+        Réservé à l'organisateur. Une ligne par billet, comme `GET /events/{id}/registrations`.
       security:
         - cookieAuth: []
       parameters:
@@ -1171,12 +1173,174 @@ paths:
         "500":
           description: Erreur interne du serveur.
 
+  /events/{id}/tariffs:
+    get:
+      summary: Voir les tarifs d'un événement
+      description: >
+        Les tarifs de l'événement, du moins cher au plus cher. Un événement sans tarif enregistré a un
+        seul tarif « Standard » au prix `priceCents` de l'événement. Public.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tarifs de l'événement.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Tariff"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /events/{id}/orders:
+    post:
+      summary: Commander des billets
+      description: >
+        Crée une commande de billets pour l'utilisateur connecté : une quantité par tarif, 6 billets au
+        plus par commande. Les places sont vérifiées à la création mais pas retenues : elles ne sont
+        prises qu'à la confirmation. Pas de frais de service : `totalCents` est la somme des billets.
+
+
+        Commande gratuite (`totalCents` à 0) : elle est payée aussitôt (`paid`), ses billets sont
+        créés et `payment` vaut `null`.
+
+
+        Commande payante : elle est créée en `pending`, sans billet. `payment` contient les valeurs à
+        passer au PaymentSheet de Stripe, qui propose les cartes enregistrées
+        (`GET /me/payment-methods`) ou une nouvelle carte. Une fois le paiement validé dans le
+        PaymentSheet, l'app appelle `POST /orders/{id}/confirm`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderCreate"
+      responses:
+        "201":
+          description: Commande créée.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: >
+            Corps invalide : aucun billet, quantité invalide, plus de 6 billets, tarif en double ou
+            tarif d'un autre événement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Événement introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Événement annulé ou déjà commencé, ou plus assez de places (événement ou tarif).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Stripe indisponible.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
+  /orders/{id}/confirm:
+    post:
+      summary: Confirmer le paiement d'une commande
+      description: >
+        À appeler après le PaymentSheet. Le serveur relit le paiement chez Stripe : s'il a réussi pour
+        le montant de la commande, il crée les billets (ils apparaissent dans `GET /me/registrations`)
+        et passe la commande en `paid`. Aucun billet n'est créé tant que le paiement n'a pas réussi.
+
+
+        Rejouable : une commande déjà payée est renvoyée telle quelle, sans nouveau billet, même si
+        plusieurs appels arrivent en même temps. Si les places sont parties entre la commande et le
+        paiement, le paiement est remboursé, la commande passe en `failed` et la réponse est 409.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Commande payée, billets créés.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Non authentifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Commande introuvable ou appartenant à un autre utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            Paiement pas encore réussi (refusé, abandonné ou en cours) : la commande reste `pending`,
+            sans billet. Ou plus assez de places : paiement remboursé, commande `failed`. Ou commande
+            déjà `failed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Stripe indisponible.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erreur interne du serveur.
+
   /registrations/{id}:
     delete:
       summary: Me désinscrire
       description: >
         Supprime l'inscription de l'utilisateur connecté, ce qui libère sa place. Seul l'inscrit peut
-        supprimer son inscription.
+        supprimer son inscription. Un billet payé ne peut pas être annulé : le remboursement n'est pas
+        encore géré.
       security:
         - cookieAuth: []
       parameters:
@@ -1206,6 +1370,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: Billet payé, non annulable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           description: Erreur interne du serveur.
 
@@ -1214,7 +1384,9 @@ paths:
       summary: Récupérer mes inscriptions
       description: >
         Les inscriptions de l'utilisateur connecté, de la plus récente à la plus ancienne, avec leur
-        événement (annulé compris). Sans pagination. Tableau vide s'il n'y en a aucune.
+        événement (annulé compris). Sans pagination. Tableau vide s'il n'y en a aucune. Une commande
+        de plusieurs billets donne une inscription par billet : un même événement peut donc apparaître
+        plusieurs fois.
       security:
         - cookieAuth: []
       responses:
@@ -2212,6 +2384,128 @@ components:
         customerEphemeralKeySecret:
           type: string
         setupIntentClientSecret:
+          type: string
+
+    Tariff:
+      type: object
+      required: [id, eventId, name, description, priceCents, remaining]
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        name:
+          type: string
+          example: Plein tarif
+        description:
+          type: string
+          nullable: true
+          example: Accès à toute la soirée
+        priceCents:
+          type: integer
+          minimum: 0
+          example: 1200
+        remaining:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >
+            Places encore disponibles pour ce tarif, selon sa propre limite et la capacité de
+            l'événement. `0` : tarif épuisé, il ne peut pas être commandé. `null` : illimité.
+
+    OrderCreate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 6
+          description: Un élément par tarif, 6 billets au plus en tout.
+          items:
+            type: object
+            required: [tariffId, quantity]
+            properties:
+              tariffId:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 6
+
+    OrderItem:
+      type: object
+      required: [tariffId, name, unitPriceCents, quantity]
+      properties:
+        tariffId:
+          type: string
+        name:
+          type: string
+          description: Nom du tarif au moment de la commande.
+        unitPriceCents:
+          type: integer
+          minimum: 0
+          description: Prix d'un billet au moment de la commande.
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 6
+
+    Order:
+      type: object
+      required: [id, eventId, status, totalCents, items, createdAt, payment]
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, failed]
+          description: >
+            `pending` : en attente du paiement, sans billet. `paid` : billets créés. `failed` : plus
+            assez de places au moment du paiement, qui a été remboursé.
+        totalCents:
+          type: integer
+          minimum: 0
+          description: Somme des billets, sans frais de service.
+          example: 2400
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        createdAt:
+          type: string
+          format: date-time
+        payment:
+          type: object
+          nullable: true
+          description: >
+            Présent seulement dans la réponse de `POST /events/{id}/orders` pour une commande payante ;
+            `null` sinon.
+          allOf:
+            - $ref: "#/components/schemas/OrderPayment"
+
+    OrderPayment:
+      type: object
+      description: >
+        Valeurs à transmettre au PaymentSheet de Stripe, comme `PaymentMethodSetup` mais avec un
+        PaymentIntent du montant de la commande.
+      required:
+        - publishableKey
+        - customerId
+        - customerEphemeralKeySecret
+        - paymentIntentClientSecret
+      properties:
+        publishableKey:
+          type: string
+          example: pk_test_xxxxxxxx
+        customerId:
+          type: string
+          example: cus_Pxxxxxxxx
+        customerEphemeralKeySecret:
+          type: string
+        paymentIntentClientSecret:
           type: string
 
     AccountDeletion:
