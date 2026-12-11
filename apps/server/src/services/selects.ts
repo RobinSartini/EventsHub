@@ -73,3 +73,22 @@ export const reminderSelect = {
   user: { select: { name: true, email: true } },
   event: { select: { name: true, startDate: true, location: true, city: true } },
 } as const;
+
+export const tariffSelect = {
+  id: true,
+  eventId: true,
+  name: true,
+  description: true,
+  priceCents: true,
+  capacity: true,
+  _count: { select: { tickets: true } },
+} as const;
+
+export const orderSelect = {
+  id: true,
+  eventId: true,
+  status: true,
+  totalCents: true,
+  createdAt: true,
+  items: { select: { tariffId: true, name: true, unitPriceCents: true, quantity: true } },
+} as const;

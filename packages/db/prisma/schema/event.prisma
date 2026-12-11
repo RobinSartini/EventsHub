@@ -35,6 +35,8 @@ model Event {
   updatedAt     DateTime    @updatedAt
   tickets       Ticket[]
   favorites     Favorite[]
+  tariffs       Tariff[]
+  orders        Order[]
 
   @@index([startDate])
   @@index([categoryId])
@@ -52,11 +54,69 @@ model Ticket {
   createdAt      DateTime  @default(now())
   scannedAt      DateTime?
   reminderSentAt DateTime?
+  tariffId       String?
+  tariff         Tariff?   @relation(fields: [tariffId], references: [id], onDelete: SetNull)
+  orderId        String?
+  order          Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
-  @@unique([userId, eventId])
   @@index([eventId])
   @@index([userId])
+  @@index([orderId])
   @@map("ticket")
+}
+
+model Tariff {
+  id          String      @id @default(cuid())
+  eventId     String
+  event       Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  priceCents  Int
+  capacity    Int?
+  tickets     Ticket[]
+  orderItems  OrderItem[]
+
+  @@unique([eventId, name])
+  @@map("tariff")
+}
+
+enum OrderStatus {
+  pending
+  paid
+  failed
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId         String
+  event           Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  status          OrderStatus @default(pending)
+  totalCents      Int
+  paymentIntentId String?     @unique
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+  tickets         Ticket[]
+
+  @@index([userId])
+  @@index([eventId])
+  @@map("order")
+}
+
+model OrderItem {
+  id             String @id @default(cuid())
+  orderId        String
+  order          Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tariffId       String
+  tariff         Tariff @relation(fields: [tariffId], references: [id], onDelete: Cascade)
+  name           String
+  unitPriceCents Int
+  quantity       Int
+
+  @@index([orderId])
+  @@map("order_item")
 }
 
 model Favorite {

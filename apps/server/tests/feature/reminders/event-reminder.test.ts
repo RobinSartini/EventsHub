@@ -15,6 +15,8 @@ const now = new Date("2027-01-14T20:00:00Z");
 
 const ticket = (id: string) => ({
   id,
+  userId: `user_${id}`,
+  eventId: "evt_1",
   user: { name: "Ada", email: `${id}@example.com` },
   event: {
     name: "Nuit Fluo",
@@ -49,11 +51,11 @@ describe("event reminders", () => {
     );
   });
 
-  test("claim each ticket before sending, so a reminder goes out only once", async () => {
+  test("claim all of a user's tickets for the event before sending, so one reminder goes out per event", async () => {
     await sendDueReminders(now);
 
     expect(claim).toHaveBeenCalledWith({
-      where: { id: "t1", reminderSentAt: null },
+      where: { userId: "user_t1", eventId: "evt_1", reminderSentAt: null },
       data: { reminderSentAt: now },
     });
     expect(send).toHaveBeenCalledTimes(2);
@@ -77,7 +79,7 @@ describe("event reminders", () => {
     expect(send).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith("Event reminder for ticket t1 failed:", expect.any(Error));
     expect(claim).toHaveBeenCalledWith({
-      where: { id: "t1", reminderSentAt: now },
+      where: { userId: "user_t1", eventId: "evt_1", reminderSentAt: now },
       data: { reminderSentAt: null },
     });
     log.mockRestore();
