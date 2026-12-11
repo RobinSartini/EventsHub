@@ -60,6 +60,19 @@ describe("GET /events/:id/tariffs", () => {
     expect((await json<{ remaining: number | null }[]>(res))[0]!.remaining).toBeNull();
   });
 
+  test("two first visits creating the Standard tariff at the same time both succeed", async () => {
+    mocks.upsertTariff.mockRejectedValue(
+      Object.assign(new Error("Unique constraint failed"), {
+        name: "PrismaClientKnownRequestError",
+        code: "P2002",
+      }),
+    );
+
+    const res = await get("/events/evt_1/tariffs");
+
+    expect(res.status).toBe(200);
+  });
+
   test("a sold-out tariff has no seat left", async () => {
     mocks.findTariffs.mockResolvedValue([tariff("t_reduced", 800, 5, 5)] as never);
 

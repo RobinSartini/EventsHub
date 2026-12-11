@@ -1,6 +1,6 @@
 import prisma from "@EventsHub/db";
 
-import { notFound } from "@/errors";
+import { isPrismaError, notFound } from "@/errors";
 import { fewestSeats, remainingSeats } from "@/lib/seats";
 import { tariffSelect } from "@/services/selects";
 
@@ -11,11 +11,17 @@ type Db = Pick<typeof prisma, "tariff" | "ticket">;
 export async function syncDefault(eventId: string, priceCents: number) {
   const others = await prisma.tariff.count({ where: { eventId, name: { not: DEFAULT_TARIFF } } });
   if (others === 0) {
-    await prisma.tariff.upsert({
-      where: { eventId_name: { eventId, name: DEFAULT_TARIFF } },
-      create: { eventId, name: DEFAULT_TARIFF, priceCents },
-      update: { priceCents },
-    });
+    try {
+      await prisma.tariff.upsert({
+        where: { eventId_name: { eventId, name: DEFAULT_TARIFF } },
+        create: { eventId, name: DEFAULT_TARIFF, priceCents },
+        update: { priceCents },
+      });
+    } catch (error) {
+      if (!isPrismaError(error, "P2002")) {
+        throw error;
+      }
+    }
   }
 }
 
