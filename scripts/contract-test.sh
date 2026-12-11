@@ -39,6 +39,7 @@ schemathesis() {
     "$@" || { echo "--- server log"; tail -100 "$log"; exit 1; }
 }
 
-# sign-out revokes the shared session, so it runs last on its own; /geocode and the card setup call external APIs
-schemathesis --exclude-path /api/auth/sign-out --exclude-path /geocode --exclude-path /me/payment-methods/setup
+# sign-out revokes the shared session, so it runs last on its own; /geocode, the card setup and paid orders call external APIs
+schemathesis --exclude-path /api/auth/sign-out --exclude-path /geocode --exclude-path /me/payment-methods/setup \
+  --exclude-path '/events/{id}/orders'
 schemathesis --include-path /api/auth/sign-out

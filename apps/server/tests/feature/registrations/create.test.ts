@@ -15,20 +15,31 @@ const transaction = vi.mocked(prisma.$transaction);
 const lockEvent = vi.mocked(prisma.$queryRaw);
 const countTickets = vi.mocked(prisma.ticket.count);
 const create = vi.mocked(prisma.ticket.create);
+const countPaidTariffs = vi.mocked(prisma.tariff.count);
 
 const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
 function lockedEvent(
-  event: { status: string; capacity: number | null; startDate?: Date } | undefined,
+  event:
+    | { status: string; capacity: number | null; startDate?: Date; priceCents?: number }
+    | undefined,
 ) {
-  lockEvent.mockResolvedValue((event ? [{ startDate: tomorrow, ...event }] : []) as never);
+  lockEvent.mockResolvedValue(
+    (event ? [{ startDate: tomorrow, priceCents: 0, ...event }] : []) as never,
+  );
+}
+
+function ticketsTaken(seats: number, mine = 0) {
+  countTickets.mockImplementation((async (args: { where: { userId?: string } }) =>
+    args.where.userId ? mine : seats) as never);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   transaction.mockImplementation(((run: (tx: typeof prisma) => unknown) => run(prisma)) as never);
   lockedEvent({ status: "published", capacity: 2 });
-  countTickets.mockResolvedValue(1);
+  ticketsTaken(1);
+  countPaidTariffs.mockResolvedValue(0);
   create.mockResolvedValue({ id: "reg_1", eventId: "evt_1" } as never);
   sendConfirmation.mockResolvedValue();
 });
@@ -69,7 +80,7 @@ describe("POST /events/:id/registrations", () => {
 
   test("no email is sent when the registration fails", async () => {
     const { cookie } = await signInAs("user");
-    countTickets.mockResolvedValue(2);
+    ticketsTaken(2);
 
     await post("/events/evt_1/registrations", undefined, cookie);
 
@@ -92,7 +103,7 @@ describe("POST /events/:id/registrations", () => {
 
   test("a full event refuses the registration with 409", async () => {
     const { cookie } = await signInAs("user");
-    countTickets.mockResolvedValue(2);
+    ticketsTaken(2);
 
     const res = await post("/events/evt_1/registrations", undefined, cookie);
 
@@ -104,7 +115,7 @@ describe("POST /events/:id/registrations", () => {
   test("an event without capacity always has a seat", async () => {
     const { cookie } = await signInAs("user");
     lockedEvent({ status: "published", capacity: null });
-    countTickets.mockResolvedValue(5000);
+    ticketsTaken(5000);
 
     const res = await post("/events/evt_1/registrations", undefined, cookie);
 
@@ -112,18 +123,39 @@ describe("POST /events/:id/registrations", () => {
   });
 
   test("registering twice to the same event returns 409", async () => {
-    const { cookie } = await signInAs("user");
-    create.mockRejectedValue(
-      Object.assign(new Error("Unique constraint failed"), {
-        name: "PrismaClientKnownRequestError",
-        code: "P2002",
-      }),
-    );
+    const { id, cookie } = await signInAs("user");
+    ticketsTaken(1, 1);
 
     const res = await post("/events/evt_1/registrations", undefined, cookie);
 
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "Already registered" });
+    expect(countTickets).toHaveBeenCalledWith({ where: { eventId: "evt_1", userId: id } });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  test("a paid event refuses a free registration with 409", async () => {
+    const { cookie } = await signInAs("user");
+    lockedEvent({ status: "published", capacity: null, priceCents: 1500 });
+
+    const res = await post("/events/evt_1/registrations", undefined, cookie);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "Event requires payment" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  test("an event with a paid tariff refuses a free registration with 409", async () => {
+    const { cookie } = await signInAs("user");
+    countPaidTariffs.mockResolvedValue(1);
+
+    const res = await post("/events/evt_1/registrations", undefined, cookie);
+
+    expect(res.status).toBe(409);
+    expect(countPaidTariffs).toHaveBeenCalledWith({
+      where: { eventId: "evt_1", priceCents: { gt: 0 } },
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   test("a cancelled event refuses registrations with 409", async () => {
