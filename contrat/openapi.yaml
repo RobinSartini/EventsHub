@@ -1090,7 +1090,8 @@ paths:
       summary: Voir les inscrits de mon événement
       description: >
         Les inscrits de l'événement, du premier au dernier inscrit, avec leur nom, leur email et le
-        scan de leur billet. Réservé à l'organisateur. Sans pagination.
+        scan de leur billet. Réservé à l'organisateur. Sans pagination. Une ligne par billet : un
+        inscrit qui a commandé plusieurs billets apparaît plusieurs fois.
       security:
         - cookieAuth: []
       parameters:
@@ -1135,7 +1136,7 @@ paths:
       description: >
         Tous les inscrits de l'événement en CSV (UTF-8 avec BOM, séparateur `,`), en pièce jointe :
         colonnes `nom`, `email`, `inscrit_le`, `scanne_le` (dates ISO 8601, vide si non scanné).
-        Réservé à l'organisateur.
+        Réservé à l'organisateur. Une ligne par billet, comme `GET /events/{id}/registrations`.
       security:
         - cookieAuth: []
       parameters:
