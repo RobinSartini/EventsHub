@@ -15,12 +15,12 @@ export async function sendDueReminders(now = new Date()) {
         startDate: { gt: now, lte: new Date(now.getTime() + DAY_MS) },
       },
     },
-    select: reminderSelect,
+    select: { ...reminderSelect, userId: true, eventId: true },
   });
 
-  for (const ticket of tickets) {
+  for (const { userId, eventId, ...ticket } of tickets) {
     const claimed = await prisma.ticket.updateMany({
-      where: { id: ticket.id, reminderSentAt: null },
+      where: { userId, eventId, reminderSentAt: null },
       data: { reminderSentAt: now },
     });
     if (claimed.count === 0) {
@@ -29,7 +29,7 @@ export async function sendDueReminders(now = new Date()) {
     await sendEventReminder(ticket).catch(async (error: unknown) => {
       console.error(`Event reminder for ticket ${ticket.id} failed:`, error);
       await prisma.ticket.updateMany({
-        where: { id: ticket.id, reminderSentAt: now },
+        where: { userId, eventId, reminderSentAt: now },
         data: { reminderSentAt: null },
       });
     });

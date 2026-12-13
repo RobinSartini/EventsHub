@@ -64,5 +64,24 @@ await prisma.event.createMany({
   }),
 });
 
+const paidEvents = await prisma.event.findMany({
+  where: { organizerId: organizer.id, priceCents: { gt: 0 }, status: "published" },
+  orderBy: { startDate: "asc" },
+  take: 3,
+  select: { id: true, priceCents: true },
+});
+await prisma.tariff.createMany({
+  data: paidEvents.flatMap(({ id, priceCents }) => [
+    { eventId: id, name: "Plein tarif", priceCents },
+    {
+      eventId: id,
+      name: "Tarif réduit",
+      description: "Étudiants et demandeurs d'emploi, sur justificatif",
+      priceCents: priceCents / 2,
+      capacity: 20,
+    },
+  ]),
+});
+
 console.log(`Seeded 30 events (27 published, 3 cancelled) for ${organizer.email}`);
 await prisma.$disconnect();

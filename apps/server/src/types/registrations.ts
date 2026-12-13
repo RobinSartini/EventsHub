@@ -1,6 +1,11 @@
 import type { TicketEvent } from "@/types/tickets";
 
-export type LockedEvent = { status: string; capacity: number | null; startDate: Date };
+export type LockedEvent = {
+  status: string;
+  capacity: number | null;
+  startDate: Date;
+  priceCents: number;
+};
 
 export type ConfirmedRegistration = { id: string; userId: string; event: TicketEvent };
 
