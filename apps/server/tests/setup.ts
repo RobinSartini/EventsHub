@@ -27,6 +27,15 @@ vi.mock("@EventsHub/db", () => ({
       count: vi.fn(),
       updateMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
+      findFirst: vi.fn(),
+      createMany: vi.fn(),
+    },
+    tariff: { count: vi.fn(), upsert: vi.fn(), findMany: vi.fn() },
+    order: {
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      update: vi.fn(),
     },
     user: {
       findMany: vi.fn(),

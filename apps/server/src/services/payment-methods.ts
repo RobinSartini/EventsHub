@@ -37,7 +37,7 @@ async function createCustomer(userId: string, replacedId: string | null) {
   return customer.id;
 }
 
-async function usableCustomerId(userId: string) {
+export async function usableCustomerId(userId: string) {
   const customerId = await findCustomerId(userId);
   if (customerId) {
     const customer = await stripeRequest<StripeCustomer>("GET", `/customers/${customerId}`);
