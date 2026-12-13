@@ -17,6 +17,7 @@
     "@EventsHub/auth": "workspace:*",
     "@EventsHub/db": "workspace:*",
     "@EventsHub/env": "workspace:*",
+    "@hono/swagger-ui": "^0.6.3",
     "better-auth": "catalog:",
     "dotenv": "catalog:",
     "hono": "catalog:",

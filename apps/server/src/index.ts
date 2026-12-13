@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+
 import { env } from "@EventsHub/env/server";
+import { swaggerUI } from "@hono/swagger-ui";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -21,6 +24,8 @@ import { userRoutes } from "@/routes/users";
 import { errorHandler, notFoundHandler } from "@/errors";
 import { rejectNullBytes } from "@/middleware/reject-null-bytes";
 import { sendDueReminders } from "@/services/reminders";
+
+const openapiSpec = new URL("../../../contrat/openapi.yaml", import.meta.url);
 
 const app = new Hono();
 
@@ -53,6 +58,13 @@ app.route("/me/favorites", favoriteRoutes);
 app.route("/me/payment-methods", paymentMethodRoutes);
 app.route("/me", accountRoutes);
 app.route("/me", meRoutes);
+
+app.get("/openapi.yaml", (c) =>
+  c.body(readFileSync(openapiSpec, "utf8"), 200, {
+    "Content-Type": "application/yaml; charset=utf-8",
+  }),
+);
+app.get("/docs", swaggerUI({ url: "/openapi.yaml" }));
 
 app.get("/", (c) => {
   return c.text("OK");
