@@ -42,6 +42,13 @@ describe("SignUpForm – validation alignée sur le serveur", () => {
     expect(authClient.signUp.email).not.toHaveBeenCalled();
   });
 
+  it("refuse un nom de plus de 100 caractères, comme le serveur", async () => {
+    await fillAndSubmit({ name: "a".repeat(101) });
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/au plus 100 caractères/i);
+    expect(authClient.signUp.email).not.toHaveBeenCalled();
+  });
+
   it("refuse un mot de passe de plus de 128 caractères", async () => {
     await fillAndSubmit({ name: "Ada", password: "a".repeat(129) });
 
