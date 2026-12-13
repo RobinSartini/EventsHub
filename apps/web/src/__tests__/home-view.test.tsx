@@ -12,7 +12,9 @@ vi.mock("@/components/map/map-view", () => ({
   MapView: () => <section aria-label="Carte des événements" />,
 }));
 
-const events = [{ id: "1", name: "Concert Jazz", startDate: "2026-12-05T20:00:00Z" }];
+const events = [
+  { id: "1", name: "Concert Jazz", organizerId: "o1", startDate: "2026-12-05T20:00:00Z" },
+];
 
 function renderHome(url = "/") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

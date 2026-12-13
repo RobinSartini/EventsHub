@@ -21,7 +21,7 @@ import { CategoryTabs } from "@/components/navigation/category-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toCardEvent } from "@/lib/card-event";
-import { type ApiEvent, fetchCategories, fetchEvents } from "@/lib/events-api";
+import { type ApiEvent, categoriesQueryOptions, fetchEvents } from "@/lib/events-api";
 import {
   eventsQuery,
   type HomeFilters,
@@ -77,12 +77,7 @@ function useHomeEvents(search: HomeFilters, position: Position | undefined) {
 }
 
 function useCategoryTabs() {
-  const categories = useQuery({
-    queryKey: ["categories"],
-    queryFn: ({ signal }) => fetchCategories(signal),
-    staleTime: Number.POSITIVE_INFINITY,
-    meta: { silent: true },
-  });
+  const categories = useQuery(categoriesQueryOptions);
 
   return [
     ...FIXED_TABS,
