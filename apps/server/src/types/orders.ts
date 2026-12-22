@@ -1,23 +1,23 @@
 import { z } from "zod";
 
-export const MAX_TICKETS_PER_ORDER = 6;
+export const MAX_TICKETS_PER_EVENT = 6;
 
 export const orderCreateBody = z.object({
   items: z
     .array(
       z.object({
         tariffId: z.string().min(1).max(255),
-        quantity: z.number().int().min(1).max(MAX_TICKETS_PER_ORDER),
+        quantity: z.number().int().min(1).max(MAX_TICKETS_PER_EVENT),
       }),
     )
     .min(1)
-    .max(MAX_TICKETS_PER_ORDER)
+    .max(MAX_TICKETS_PER_EVENT)
     .refine((items) => new Set(items.map((item) => item.tariffId)).size === items.length, {
       message: "Each tariff can only appear once",
     })
     .refine(
-      (items) => items.reduce((sum, item) => sum + item.quantity, 0) <= MAX_TICKETS_PER_ORDER,
-      { message: `At most ${MAX_TICKETS_PER_ORDER} tickets per order` },
+      (items) => items.reduce((sum, item) => sum + item.quantity, 0) <= MAX_TICKETS_PER_EVENT,
+      { message: `At most ${MAX_TICKETS_PER_EVENT} tickets per event` },
     ),
 });
 

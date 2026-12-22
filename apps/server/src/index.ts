@@ -24,6 +24,7 @@ import { paymentMethodRoutes } from "@/routes/payment-methods";
 import { userRoutes } from "@/routes/users";
 import { errorHandler, notFoundHandler } from "@/errors";
 import { rejectNullBytes } from "@/middleware/reject-null-bytes";
+import { confirmForgottenOrders } from "@/services/orders";
 import { sendDueReminders } from "@/services/reminders";
 
 const openapiSpec = new URL("../../../contrat/openapi.yaml", import.meta.url);
@@ -72,19 +73,22 @@ app.get("/", (c) => {
   return c.text("OK");
 });
 
-const REMINDER_INTERVAL_MS = 15 * 60 * 1000;
+const JOB_INTERVAL_MS = 15 * 60 * 1000;
 
-function runReminders() {
+function runJobs() {
   sendDueReminders().catch((error: unknown) => {
     console.error("Event reminders failed:", error);
+  });
+  confirmForgottenOrders().catch((error: unknown) => {
+    console.error("Forgotten orders check failed:", error);
   });
 }
 
 if (import.meta.main) {
   const timers = globalThis as ReminderTimer;
   clearInterval(timers.reminderTimer);
-  runReminders();
-  timers.reminderTimer = setInterval(runReminders, REMINDER_INTERVAL_MS);
+  runJobs();
+  timers.reminderTimer = setInterval(runJobs, JOB_INTERVAL_MS);
 }
 
 export default app;

@@ -10,6 +10,7 @@ import type {
 } from "@/types/orders";
 import type { LockedEvent } from "@/types/registrations";
 
+import { MAX_TICKETS_PER_EVENT } from "@/types/orders";
 import { badRequest, conflict, notFound } from "@/errors";
 import { paymentUnavailable, stripeRequest } from "@/lib/stripe";
 import { sendRegistrationConfirmation } from "@/mail/registration-confirmation";
@@ -26,8 +27,14 @@ function assertOpen(event: { status: string; startDate: Date }) {
   }
 }
 
+const ORDER_LIMIT = `At most ${MAX_TICKETS_PER_EVENT} tickets per event`;
+
+function countSeats(lines: OrderLine[]) {
+  return lines.reduce((sum, line) => sum + line.quantity, 0);
+}
+
 function hasSeats(lines: OrderLine[], tariffs: AvailableTariff[], eventLeft: number | null) {
-  const wanted = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const wanted = countSeats(lines);
   return (
     (eventLeft === null || wanted <= eventLeft) &&
     lines.every(({ tariffId, quantity }) => {
@@ -86,6 +93,10 @@ async function issueTickets(id: string, eventId: string) {
     }
     if (!event || event.status === "cancelled") {
       return { issued: false, refusal: "Event is cancelled" };
+    }
+    const owned = await tx.ticket.count({ where: { eventId, userId: order.userId } });
+    if (owned + countSeats(order.items) > MAX_TICKETS_PER_EVENT) {
+      return { issued: false, refusal: ORDER_LIMIT };
     }
     const { tariffs, eventLeft } = await tariffService.available(
       tx,
@@ -157,6 +168,10 @@ export async function create(eventId: string, userId: string, { items }: OrderCr
   if (tariffs.length !== items.length) {
     throw badRequest("Invalid request body", { items: ["Unknown tariff for this event"] });
   }
+  const owned = await prisma.ticket.count({ where: { eventId, userId } });
+  if (owned + countSeats(items) > MAX_TICKETS_PER_EVENT) {
+    throw conflict(ORDER_LIMIT);
+  }
   if (!hasSeats(items, tariffs, eventLeft)) {
     throw conflict("Not enough seats left");
   }
@@ -180,21 +195,19 @@ export async function create(eventId: string, userId: string, { items }: OrderCr
   return { ...(await view(id)), payment };
 }
 
-async function assertPaid(id: string, totalCents: number, paymentIntentId: string | null) {
+async function isPaid(id: string, totalCents: number, paymentIntentId: string | null) {
   if (totalCents === 0) {
-    return;
+    return true;
   }
   const intent = paymentIntentId
     ? await stripeRequest<StripePaymentIntent>("GET", `/payment_intents/${paymentIntentId}`)
     : null;
-  if (
-    intent?.status !== "succeeded" ||
-    intent.amount !== totalCents ||
-    intent.currency !== "eur" ||
-    intent.metadata.orderId !== id
-  ) {
-    throw conflict("Payment not completed");
-  }
+  return (
+    intent?.status === "succeeded" &&
+    intent.amount === totalCents &&
+    intent.currency === "eur" &&
+    intent.metadata.orderId === id
+  );
 }
 
 export async function confirm(id: string, userId: string) {
@@ -209,8 +222,37 @@ export async function confirm(id: string, userId: string) {
     throw conflict("Order has failed");
   }
   if (order.status === "pending") {
-    await assertPaid(id, order.totalCents, order.paymentIntentId);
+    if (!(await isPaid(id, order.totalCents, order.paymentIntentId))) {
+      throw conflict("Payment not completed");
+    }
     await fulfil(id, order.eventId, order.paymentIntentId);
   }
   return view(id);
+}
+
+const APP_CONFIRM_DELAY_MS = 10 * 60 * 1000;
+const ABANDONED_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Confirms the orders whose payment succeeded but that the app never confirmed (closed, offline…). */
+export async function confirmForgottenOrders(now = new Date()) {
+  const orders = await prisma.order.findMany({
+    where: {
+      status: "pending",
+      paymentIntentId: { not: null },
+      createdAt: {
+        gte: new Date(now.getTime() - ABANDONED_AFTER_MS),
+        lte: new Date(now.getTime() - APP_CONFIRM_DELAY_MS),
+      },
+    },
+    select: { id: true, eventId: true, totalCents: true, paymentIntentId: true },
+  });
+  for (const { id, eventId, totalCents, paymentIntentId } of orders) {
+    try {
+      if (await isPaid(id, totalCents, paymentIntentId)) {
+        await fulfil(id, eventId, paymentIntentId);
+      }
+    } catch (error) {
+      console.error(`Order ${id} could not be confirmed:`, error);
+    }
+  }
 }

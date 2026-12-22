@@ -1209,7 +1209,7 @@ paths:
       summary: Commander des billets
       description: >
         Crée une commande de billets pour l'utilisateur connecté : une quantité par tarif, 6 billets au
-        plus par commande. Les places sont vérifiées à la création mais pas retenues : elles ne sont
+        plus par personne et par événement, toutes commandes et inscriptions confondues. Les places sont vérifiées à la création mais pas retenues : elles ne sont
         prises qu'à la confirmation. Pas de frais de service : `totalCents` est la somme des billets.
 
 
@@ -1263,7 +1263,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Événement annulé ou déjà commencé, ou plus assez de places (événement ou tarif).
+          description: >
+            Événement annulé ou déjà commencé, plus assez de places (événement ou tarif), ou plus de 6
+            billets pour cet événement avec ceux déjà obtenus.
           content:
             application/json:
               schema:
@@ -1288,7 +1290,12 @@ paths:
 
         Rejouable : une commande déjà payée est renvoyée telle quelle, sans nouveau billet, même si
         plusieurs appels arrivent en même temps. Si les places sont parties entre la commande et le
-        paiement, le paiement est remboursé, la commande passe en `failed` et la réponse est 409.
+        paiement, ou si la limite de 6 billets est atteinte entre-temps, le paiement est remboursé, la
+        commande passe en `failed` et la réponse est 409.
+
+
+        Si l'app ne fait pas cet appel (fermée, hors ligne), le serveur confirme lui-même les
+        paiements réussis, au plus tard environ 25 minutes après la commande.
       security:
         - cookieAuth: []
       parameters:
@@ -1319,7 +1326,7 @@ paths:
         "409":
           description: >
             Paiement pas encore réussi (refusé, abandonné ou en cours) : la commande reste `pending`,
-            sans billet. Ou plus assez de places : paiement remboursé, commande `failed`. Ou commande
+            sans billet. Ou plus assez de places, ou limite de 6 billets atteinte : paiement remboursé, commande `failed`. Ou commande
             déjà `failed`.
           content:
             application/json:
