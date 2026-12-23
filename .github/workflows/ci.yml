@@ -187,6 +187,8 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: scan:${{ matrix.app }}
+          # A cached runner stage would keep system packages from before their security fixes.
+          no-cache-filters: runner
           build-args: |
             VITE_SERVER_URL=${{ steps.api.outputs.url }}
             VITE_MAPBOX_TOKEN=${{ vars.VITE_MAPBOX_TOKEN }}
