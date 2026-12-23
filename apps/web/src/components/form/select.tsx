@@ -14,20 +14,35 @@ type SelectProps<T extends string> = {
   options: readonly SelectOption<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  variant?: "pill" | "field";
+  disabled?: boolean;
   className?: string;
 };
+
+const triggers = {
+  pill: "bg-card border-border inline-flex h-[46px] items-center gap-2 rounded-full border-2 pr-3 pl-4 text-sm font-bold",
+  field: "relative flex w-full flex-col items-start gap-0.5 py-3 pr-12 pl-5 text-left text-base",
+};
+const labels = {
+  pill: "text-muted-foreground whitespace-nowrap",
+  field: "text-foreground text-xs font-extrabold tracking-wider uppercase",
+};
+const values = { pill: "text-foreground font-extrabold", field: "text-foreground" };
 
 function Select<T extends string>({
   label,
   options,
   value,
   onValueChange,
+  variant = "pill",
+  disabled = false,
   className,
 }: Readonly<SelectProps<T>>) {
   return (
     <SelectPrimitive.Root
       items={options}
       value={value}
+      disabled={disabled}
       onValueChange={(selected) => {
         if (selected !== null) onValueChange(selected);
       }}
@@ -35,17 +50,15 @@ function Select<T extends string>({
       <SelectPrimitive.Trigger
         aria-label={label}
         data-slot="select"
-        className={cn(
-          focusRing,
-          "bg-card border-border inline-flex h-[46px] cursor-pointer items-center gap-2 rounded-full border-2 pr-3 pl-4 font-sans text-sm font-bold",
-          className,
-        )}
+        className={cn(focusRing, "cursor-pointer font-sans", triggers[variant], className)}
       >
-        <span aria-hidden="true" className="text-muted-foreground whitespace-nowrap">
+        <span aria-hidden="true" className={labels[variant]}>
           {label}
         </span>
-        <SelectPrimitive.Value className="text-foreground font-extrabold" />
-        <SelectPrimitive.Icon>
+        <SelectPrimitive.Value className={values[variant]} />
+        <SelectPrimitive.Icon
+          className={variant === "field" ? "absolute top-1/2 right-5 -translate-y-1/2" : undefined}
+        >
           <ChevronDownIcon aria-hidden="true" className="size-4" strokeWidth={2.5} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>

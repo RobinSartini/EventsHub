@@ -28,10 +28,30 @@ export function formatTime(isoDate: string): string {
   return timeFormatter.format(new Date(isoDate));
 }
 
-export function formatEventDate(isoDate: string): string {
+export function formatEventDay(isoDate: string): string {
   const { weekday, day, month } = dayParts(isoDate);
   const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  return `${capitalized}. ${day} ${month} - ${formatTime(isoDate)}`;
+  return `${capitalized}. ${day} ${month}`;
+}
+
+export function formatEventDate(isoDate: string): string {
+  return `${formatEventDay(isoDate)} - ${formatTime(isoDate)}`;
+}
+
+const parisDayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+
+const NIGHT_MAX_MS = 12 * 60 * 60 * 1000;
+
+export function formatTimeRange(startIso: string, endIso?: string | null): string {
+  const start = formatTime(startIso);
+  if (!endIso) return start;
+  const startDate = new Date(startIso);
+  const endDate = new Date(endIso);
+  const duration = endDate.getTime() - startDate.getTime();
+  if (!(duration > 0)) return start;
+  const sameDay = parisDayFormatter.format(startDate) === parisDayFormatter.format(endDate);
+  if (sameDay || duration <= NIGHT_MAX_MS) return `${start} – ${formatTime(endIso)}`;
+  return `${start} – ${formatEventDay(endIso)} · ${formatTime(endIso)}`;
 }
 
 const dayLabelFormatter = new Intl.DateTimeFormat("fr-FR", {

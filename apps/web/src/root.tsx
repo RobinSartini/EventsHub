@@ -46,7 +46,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 function AppNavBar() {
   const { data: session } = authClient.useSession();
   const navigate = useNavigate();
-  const isHome = useLocation().pathname === "/";
+  const { pathname } = useLocation();
+  const isHome = pathname === "/";
+  const hasSearch = isHome || pathname.startsWith("/events/");
   const user = session?.user ? { name: session.user.name } : null;
   const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => navigate("/") } });
   return (
@@ -55,7 +57,7 @@ function AppNavBar() {
       onSignOut={signOut}
       className={isHome ? "relative z-10 border-b-0" : undefined}
     >
-      {isHome ? <HomeSearch /> : null}
+      {hasSearch ? <HomeSearch /> : null}
     </NavBar>
   );
 }

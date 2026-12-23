@@ -1,9 +1,11 @@
 import { env } from "@EventsHub/env/web";
+import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 const eventSchema = z.object({
   id: z.string(),
   name: z.string(),
+  organizerId: z.string(),
   startDate: z.string(),
   location: z.string().optional(),
   city: z.string().optional(),
@@ -14,6 +16,16 @@ const eventSchema = z.object({
   distanceKm: z.number().nullable().optional(),
 });
 
+const eventDetailSchema = eventSchema.extend({
+  description: z.string().nullable().optional(),
+  categoryId: z.string().nullable().optional(),
+  endDate: z.string().nullable().optional(),
+  capacity: z.number().int().nullable().optional(),
+  remainingSeats: z.number().int().nullable().optional(),
+  isAccessible: z.boolean().optional(),
+  isKidFriendly: z.boolean().optional(),
+});
+
 const categorySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -21,11 +33,18 @@ const categorySchema = z.object({
 });
 
 export type ApiEvent = z.infer<typeof eventSchema>;
+export type EventDetail = z.infer<typeof eventDetailSchema>;
 type Category = z.infer<typeof categorySchema>;
 
-async function get(path: string, signal?: AbortSignal): Promise<Response> {
+async function get(
+  path: string,
+  signal?: AbortSignal,
+  acceptedStatuses: readonly number[] = [],
+): Promise<Response> {
   const response = await fetch(`${env.VITE_SERVER_URL}${path}`, { signal });
-  if (!response.ok) throw new Error(`GET ${path} a répondu ${response.status}`);
+  if (!response.ok && !acceptedStatuses.includes(response.status)) {
+    throw new Error(`GET ${path} a répondu ${response.status}`);
+  }
   return response;
 }
 
@@ -42,7 +61,20 @@ export async function fetchMapEvents(query: string, signal?: AbortSignal): Promi
   return z.array(eventSchema).parse(await response.json());
 }
 
+export async function fetchEvent(id: string, signal?: AbortSignal): Promise<EventDetail | null> {
+  const response = await get(`/events/${encodeURIComponent(id)}`, signal, [404]);
+  if (response.status === 404) return null;
+  return eventDetailSchema.parse(await response.json());
+}
+
 export async function fetchCategories(signal?: AbortSignal): Promise<Category[]> {
   const response = await get("/categories", signal);
   return z.array(categorySchema).parse(await response.json());
 }
+
+export const categoriesQueryOptions = queryOptions({
+  queryKey: ["categories"],
+  queryFn: ({ signal }) => fetchCategories(signal),
+  staleTime: Number.POSITIVE_INFINITY,
+  meta: { silent: true },
+});
