@@ -26,6 +26,7 @@ model User {
   reminderDayBefore Boolean    @default(true)
   events            Event[]    @relation("OrganizedEvents")
   tickets           Ticket[]
+  orders            Order[]
   favorites         Favorite[]
 
   @@unique([email])
