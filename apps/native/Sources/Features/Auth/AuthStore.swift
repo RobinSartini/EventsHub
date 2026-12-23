@@ -15,6 +15,11 @@ final class AuthStore {
     private(set) var isSubmitting = false
     private(set) var error: String?
 
+    var isSignedIn: Bool {
+        guard case .signedIn = state else { return false }
+        return true
+    }
+
     private let api: AuthAPI
 
     init(api: AuthAPI) {

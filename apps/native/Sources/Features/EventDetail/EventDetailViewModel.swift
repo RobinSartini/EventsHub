@@ -17,39 +17,139 @@ final class EventDetailViewModel {
     /// Ligne de date de l'événement chargé, calculée une fois par chargement.
     private(set) var dateLine: String?
 
+    /// L'utilisateur est inscrit : appris par `GET /me/registrations` ou par un `201`. Jamais remis à
+    /// `false` (la désinscription n'existe pas ici), une liste lue avant l'inscription ne l'efface donc pas.
+    private(set) var isRegistered = false
+    private(set) var isRegistering = false
+    /// Message de la dernière tentative d'inscription, effacé à la suivante.
+    private(set) var registrationMessage: String?
+    /// `true` quand l'inscription vient d'être créée depuis cette fiche (pas quand elle existait déjà).
+    private(set) var registrationConfirmed = false
+
     private let eventId: String
     private let api: EventsAPI
+    private let registrations: RegistrationsAPI
+    private let isSignedIn: @MainActor () -> Bool
+    private let onSessionExpired: @MainActor () async -> Void
 
     private let calendar: Calendar
     private let locale: Locale
     private let now: @Sendable () -> Date
+    /// Heure à laquelle « déjà commencé » a été évalué pour la dernière fois. Stockée, donc observée :
+    /// la relire après un rechargement fait changer le bouton même si l'événement reçu est identique.
+    private var checkedAt: Date
 
+    /// `onSessionExpired` est appelé sur un 401 à l'inscription : l'appelant y branche `AuthStore.signOut()`,
+    /// qui renvoie vers Login.
     init(
-        eventId: String, api: EventsAPI, calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent, now: @escaping @Sendable () -> Date = { .now }
+        eventId: String, api: EventsAPI, registrations: RegistrationsAPI,
+        isSignedIn: @escaping @MainActor () -> Bool, onSessionExpired: @escaping @MainActor () async -> Void,
+        calendar: Calendar = .autoupdatingCurrent, locale: Locale = .autoupdatingCurrent,
+        now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.eventId = eventId
         self.api = api
+        self.registrations = registrations
+        self.isSignedIn = isSignedIn
+        self.onSessionExpired = onSessionExpired
         self.calendar = calendar
         self.locale = locale
         self.now = now
+        self.checkedAt = now()
     }
 
-    /// L'événement et les catégories partent ensemble. `GET /categories` ne sert qu'au libellé : un échec
-    /// ou une catégorie inconnue l'omet, sans toucher à `state`.
+    /// Bouton « Réserver » de l'événement chargé ; `nil` hors de l'état chargé ou pour un événement annulé.
+    var registrationButton: EventRegistrationButton? { button(isSending: isRegistering) }
+
+    private func button(isSending: Bool) -> EventRegistrationButton? {
+        guard case .loaded(let event) = state else { return nil }
+        return EventRegistrationButton.state(
+            for: event, isSignedIn: isSignedIn(), isRegistered: isRegistered, isSending: isSending, now: checkedAt
+        )
+    }
+
+    /// `POST /events/{id}/registrations` : jamais sans session, jamais deux fois. Le reste (commencé,
+    /// complet, annulé) est laissé au serveur : l'heure affichée peut dater, son 409 fait foi.
+    func register() async {
+        guard !isRegistering, !isRegistered, isSignedIn() else { return }
+        isRegistering = true
+        registrationMessage = nil
+        defer { isRegistering = false }
+        do {
+            _ = try await registrations.register(eventId: eventId)
+            await confirmRegistration()
+        } catch APIError.unauthorized {
+            await onSessionExpired()
+        } catch APIError.conflict {
+            // Le contrat ne distingue pas les causes d'un 409 : l'état rechargé les explique (complet,
+            // commencé, annulé, déjà inscrit) ; sinon, un message.
+            async let event: Void = refreshEvent()
+            await refreshRegistration()
+            await event
+            checkedAt = now()
+            if button(isSending: false) == .bookable {
+                registrationMessage = "Réservation impossible pour cet événement."
+            }
+        } catch APIError.notFound {
+            state = .notFound
+        } catch APIError.network {
+            registrationMessage = "Réservation impossible. Vérifie ta connexion et réessaie."
+        } catch APIError.decoding {
+            // Réponse 2xx illisible : l'inscription existe sans doute, mes inscriptions tranchent.
+            await refreshRegistration()
+            guard isRegistered else { return registrationMessage = Self.retryLater }
+            await confirmRegistration()
+        } catch {
+            registrationMessage = Self.retryLater
+        }
+    }
+
+    private static let retryLater = "Réservation impossible pour le moment. Réessaie plus tard."
+
+    /// Un rechargement raté de l'événement (places restantes) ne défait pas l'inscription.
+    private func confirmRegistration() async {
+        isRegistered = true
+        registrationConfirmed = true
+        await refreshEvent()
+    }
+
+    /// Recharge l'événement sans repasser par `.loading` ; un échec garde la fiche affichée.
+    private func refreshEvent() async {
+        guard let event = try? await api.fetchEvent(id: eventId) else { return }
+        show(event)
+    }
+
+    /// `GET /me/registrations` ne sert qu'au bouton : un échec (401 compris) laisse « Réserver »,
+    /// et c'est l'appui qui tranchera.
+    private func refreshRegistration() async {
+        guard isSignedIn(), let mine = try? await registrations.fetchMyRegistrations() else { return }
+        if mine.contains(where: { $0.eventId == eventId }) { isRegistered = true }
+    }
+
+    private func show(_ event: Event) {
+        checkedAt = now()
+        dateLine = EventDetailFormat.dateLine(
+            start: event.startDate, end: event.endDate, now: checkedAt, calendar: calendar, locale: locale
+        )
+        state = .loaded(event)
+    }
+
+    /// L'événement, les catégories et mes inscriptions partent ensemble. `GET /categories` ne sert qu'au
+    /// libellé : un échec ou une catégorie inconnue l'omet, sans toucher à `state`. Même règle pour mes inscriptions.
     func load() async {
         state = .loading
         categoryName = nil
         dateLine = nil
+        registrationMessage = nil
         do {
             async let categories = try? api.fetchCategories()
+            async let registration: Void = refreshRegistration()
             let event = try await api.fetchEvent(id: eventId)
-            dateLine = EventDetailFormat.dateLine(
-                start: event.startDate, end: event.endDate, now: now(), calendar: calendar, locale: locale
-            )
-            state = .loaded(event)
-            guard let categoryId = event.categoryId else { return }
-            categoryName = await categories?.first { $0.id == categoryId }?.name
+            show(event)
+            if let categoryId = event.categoryId {
+                categoryName = await categories?.first { $0.id == categoryId }?.name
+            }
+            await registration
         } catch APIError.notFound {
             state = .notFound
         } catch is CancellationError {
@@ -59,6 +159,20 @@ final class EventDetailViewModel {
         } catch {
             state = .failed(error.localizedDescription)
         }
+    }
+}
+
+extension EventDetailViewModel {
+    /// Branche la fiche sur la session : l'état connecté est lu à chaque usage, et un 401 à l'inscription
+    /// déconnecte (retour à Login). Sans `auth` (aperçus), la personne est considérée comme non connectée.
+    convenience init(
+        eventId: String, api: EventsAPI, registrations: RegistrationsAPI, auth: AuthStore?,
+        now: @escaping @Sendable () -> Date = { .now }
+    ) {
+        self.init(
+            eventId: eventId, api: api, registrations: registrations,
+            isSignedIn: { auth?.isSignedIn ?? false }, onSessionExpired: { await auth?.signOut() }, now: now
+        )
     }
 }
 
@@ -125,10 +239,17 @@ enum EventDetailFormat {
         return remainingSeats == 1 ? "Plus qu'1 place" : "Plus que \(count) places"
     }
 
-    static func bottomBar(for event: Event, locale: Locale = .current) -> EventDetailBottomBar? {
+    static func bottomBar(
+        for event: Event, registration: EventRegistrationButton? = nil, locale: Locale = .current
+    ) -> EventDetailBottomBar? {
         let price = event.priceCents.map { price(cents: $0, locale: locale) }
-        let status = event.isCancelled ? "Événement annulé" : remainingSeats(event.remainingSeats, capacity: event.capacity, locale: locale)
-        guard price != nil || status != nil else { return nil }
+        var status = event.isCancelled ? "Événement annulé" : remainingSeats(event.remainingSeats, capacity: event.capacity, locale: locale)
+        // Le bouton l'écrit déjà (« Complet ») : pas de doublon, ni à l'écran ni pour VoiceOver.
+        if status == registration?.title { status = nil }
+        // Commencé : le serveur refuse les inscriptions, annoncer des places serait trompeur.
+        if registration == .started { status = nil }
+        // Le bouton garde la barre visible, même sans prix ni places à afficher.
+        guard price != nil || status != nil || registration != nil else { return nil }
         return EventDetailBottomBar(price: price, status: status)
     }
 
@@ -152,7 +273,7 @@ enum EventDetailFormat {
     }
 }
 
-/// Contenu de la barre fixe du bas ; absente quand ni le prix ni les places ne sont connus.
+/// Contenu de la barre fixe du bas ; absente quand ni le prix ni les places ne sont connus et qu'il n'y a pas de bouton.
 struct EventDetailBottomBar: Equatable {
     let price: String?
     let status: String?

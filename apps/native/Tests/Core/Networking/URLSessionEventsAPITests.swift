@@ -188,6 +188,19 @@ extension Networking {
         }
     }
 
+    @Test(arguments: ["", ".", ".."])
+    func fetchEventRejectsAnIdThatIsNotASegment(id: String) async {
+        let api = URLSessionEventsAPI(client: makeStubClient(body: "{}"))
+        StubURLProtocol.lastRequest = nil
+        do {
+            _ = try await api.fetchEvent(id: id)
+            Issue.record("Aucune erreur levée")
+        } catch {
+            #expect(error as? APIError == .invalidURL)
+        }
+        #expect(StubURLProtocol.lastRequest == nil)
+    }
+
     @Test func fetchEventUnknownIdIsAPIErrorNotFound() async {
         let body = #"{"success":false,"status":404,"error":"Event not found"}"#
         let api = URLSessionEventsAPI(client: makeStubClient(status: 404, body: body))

@@ -8,6 +8,7 @@ enum APIError: LocalizedError, Equatable {
     case unauthorized
     case forbidden
     case notFound
+    case conflict
     case unprocessable
     case server
     case decoding
@@ -20,6 +21,7 @@ enum APIError: LocalizedError, Equatable {
         case .unauthorized: "Authentification requise."
         case .forbidden: "Action non autorisée."
         case .notFound: "Ressource introuvable."
+        case .conflict: "Cette action n'est plus possible."
         case .unprocessable: "Les informations envoyées ont été refusées."
         case .server: "Le serveur a rencontré une erreur. Réessaie plus tard."
         case .decoding: "La réponse du serveur est illisible."
@@ -60,15 +62,21 @@ struct APIClient: Sendable {
     }
 
     /// Exécute la requête, vérifie le statut et renvoie le corps brut.
-    /// `component` est une valeur dynamique (un id) ajoutée après `path` comme un seul segment échappé.
+    /// `component` est une valeur dynamique (un id) ajoutée après `path` comme un seul segment échappé ;
+    /// `suffix` est le chemin fixe qui la suit (`events/{id}/registrations`).
     @discardableResult
     func sendRaw(
-        _ method: String, path: String, component: String? = nil, query: [URLQueryItem] = [],
-        body: (any Encodable)? = nil
+        _ method: String, path: String, component: String? = nil, suffix: String? = nil,
+        query: [URLQueryItem] = [], body: (any Encodable)? = nil
     ) async throws -> Data {
         guard let baseURL else { throw APIError.invalidURL }
         var resource = baseURL.appending(path: path)
-        if let component { resource.append(component: component) }
+        if let component {
+            // Vide, `.` ou `..` ne forment pas un segment : la requête viserait une autre route.
+            guard !component.isEmpty, component != ".", component != ".." else { throw APIError.invalidURL }
+            resource.append(component: component)
+        }
+        if let suffix { resource.append(path: suffix) }
         guard let url = Self.url(resource, query: query) else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -99,6 +107,7 @@ struct APIClient: Sendable {
         case 401: throw APIError.unauthorized
         case 403: throw APIError.forbidden
         case 404: throw APIError.notFound
+        case 409: throw APIError.conflict
         case 422: throw APIError.unprocessable
         default: throw APIError.server
         }
@@ -106,10 +115,12 @@ struct APIClient: Sendable {
 
     /// Exécute la requête et décode la réponse JSON.
     func send<T: Decodable>(
-        _ method: String, path: String, component: String? = nil, query: [URLQueryItem] = [],
-        body: (any Encodable)? = nil
+        _ method: String, path: String, component: String? = nil, suffix: String? = nil,
+        query: [URLQueryItem] = [], body: (any Encodable)? = nil
     ) async throws -> T {
-        let data = try await sendRaw(method, path: path, component: component, query: query, body: body)
+        let data = try await sendRaw(
+            method, path: path, component: component, suffix: suffix, query: query, body: body
+        )
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {

@@ -253,6 +253,71 @@ func remainingSeatsLabel(remainingSeats: Int?, capacity: Int?, expected: String?
     )
 }
 
+// MARK: - Barre du bas avec le bouton « Réserver »
+
+/// « Complet » est déjà écrit sur le bouton : le statut de gauche ne le répète pas, le prix reste.
+@Test func bottomBarDropsTheStatusTheButtonAlreadySays() {
+    let full = makeEvent(capacity: 40, priceCents: 1250, remainingSeats: 0)
+    #expect(
+        EventDetailFormat.bottomBar(for: full, registration: .full, locale: french)
+            == EventDetailBottomBar(price: "12,50\u{a0}€", status: nil)
+    )
+    #expect(
+        EventDetailFormat.bottomBar(for: makeEvent(capacity: 40, remainingSeats: 0), registration: .full, locale: french)
+            == EventDetailBottomBar(price: nil, status: nil)
+    )
+}
+
+/// Aucun autre état du bouton ne masque le statut, « Complet » compris quand le bouton dit autre chose.
+@Test(arguments: [EventRegistrationButton.signedOut, .bookable, .sending, .registered])
+func bottomBarKeepsTheStatusTheButtonDoesNotSay(registration: EventRegistrationButton) {
+    let open = makeEvent(capacity: 40, priceCents: 1250, remainingSeats: 18)
+    #expect(
+        EventDetailFormat.bottomBar(for: open, registration: registration, locale: french)
+            == EventDetailBottomBar(price: "12,50\u{a0}€", status: "Plus que 18 places")
+    )
+    let full = makeEvent(capacity: 40, remainingSeats: 0)
+    #expect(
+        EventDetailFormat.bottomBar(for: full, registration: registration, locale: french)
+            == EventDetailBottomBar(price: nil, status: "Complet")
+    )
+}
+
+/// Événement commencé : le serveur refuse les inscriptions, la barre n'annonce plus de places. Le prix reste.
+@Test func bottomBarStopsAdvertisingSeatsOnceTheEventHasStarted() {
+    let partlyTaken = makeEvent(capacity: 40, priceCents: 1250, remainingSeats: 18)
+    let untouched = makeEvent(capacity: 40, remainingSeats: 40)
+    let full = makeEvent(capacity: 40, priceCents: 0, remainingSeats: 0)
+    #expect(
+        EventDetailFormat.bottomBar(for: partlyTaken, registration: .started, locale: french)
+            == EventDetailBottomBar(price: "12,50\u{a0}€", status: nil)
+    )
+    #expect(
+        EventDetailFormat.bottomBar(for: untouched, registration: .started, locale: french)
+            == EventDetailBottomBar(price: nil, status: nil)
+    )
+    #expect(
+        EventDetailFormat.bottomBar(for: full, registration: .started, locale: french)
+            == EventDetailBottomBar(price: "Gratuit", status: nil)
+    )
+    // Contrôle positif : le même événement, pas encore commencé, annonce ses places.
+    #expect(
+        EventDetailFormat.bottomBar(for: partlyTaken, registration: .bookable, locale: french)
+            == EventDetailBottomBar(price: "12,50\u{a0}€", status: "Plus que 18 places")
+    )
+    #expect(
+        EventDetailFormat.bottomBar(for: untouched, registration: .bookable, locale: french)
+            == EventDetailBottomBar(price: nil, status: "40 places disponibles")
+    )
+}
+
+@Test func bottomBarStaysVisibleForTheButtonWithoutPriceNorSeats() {
+    #expect(
+        EventDetailFormat.bottomBar(for: makeEvent(capacity: 40), registration: .bookable, locale: french)
+            == EventDetailBottomBar(price: nil, status: nil)
+    )
+}
+
 // MARK: - Bon à savoir
 
 @Test func goodToKnowListsCapacityAccessibilityAndKids() {

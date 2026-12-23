@@ -11,10 +11,13 @@ struct HomeView: View {
     @State private var query = ""
     @State private var showsFilters = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(AuthStore.self) private var auth: AuthStore?
     private let api: EventsAPI
+    private let registrations: RegistrationsAPI
 
-    init(api: EventsAPI) {
+    init(api: EventsAPI, registrations: RegistrationsAPI) {
         self.api = api
+        self.registrations = registrations
         _viewModel = State(initialValue: HomeViewModel(api: api))
     }
 
@@ -22,7 +25,7 @@ struct HomeView: View {
     var body: some View {
         homeContent
             .navigationDestination(for: EventDetailRoute.self) { route in
-                EventDetailView(eventId: route.eventId, api: api)
+                EventDetailView(eventId: route.eventId, api: api, registrations: registrations, auth: auth)
             }
     }
 
@@ -463,6 +466,10 @@ private struct FloatingTabBar: View {
         func fetchCities() async throws -> [String] { ["Lyon", "Valence"] }
         func fetchEvent(id: String) async throws -> Event { throw APIError.notFound }
     }
-    return NavigationStack { HomeView(api: Sample()) }
+    struct NoRegistrations: RegistrationsAPI {
+        func register(eventId: String) async throws -> Registration { throw APIError.unauthorized }
+        func fetchMyRegistrations() async throws -> [Registration] { [] }
+    }
+    return NavigationStack { HomeView(api: Sample(), registrations: NoRegistrations()) }
         .environment(AuthStore(api: URLSessionAuthAPI()))
 }
