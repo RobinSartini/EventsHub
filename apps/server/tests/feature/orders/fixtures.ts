@@ -14,6 +14,7 @@ type Mocks = {
   createOrder: MockedFunction<typeof prisma.order.create>;
   findOrder: MockedFunction<typeof prisma.order.findUnique>;
   readOrder: MockedFunction<typeof prisma.order.findUniqueOrThrow>;
+  findOrders: MockedFunction<typeof prisma.order.findMany>;
   updateOrder: MockedFunction<typeof prisma.order.update>;
   transaction: MockedFunction<typeof prisma.$transaction>;
   lockEvent: MockedFunction<typeof prisma.$queryRaw>;
@@ -30,6 +31,7 @@ export const mocks: Mocks = {
   createOrder: vi.mocked(prisma.order.create),
   findOrder: vi.mocked(prisma.order.findUnique),
   readOrder: vi.mocked(prisma.order.findUniqueOrThrow),
+  findOrders: vi.mocked(prisma.order.findMany),
   updateOrder: vi.mocked(prisma.order.update),
   transaction: vi.mocked(prisma.$transaction),
   lockEvent: vi.mocked(prisma.$queryRaw),
@@ -69,6 +71,12 @@ export function stubStripe(reply: (url: string, init: RequestInit) => unknown) {
   return fetchMock;
 }
 
+/** `event` tickets are taken in all, `mine` of them by the current user. */
+export function stubTickets(event: number, mine: number) {
+  mocks.countTickets.mockImplementation((async (args: { where: { userId?: string } }) =>
+    args.where.userId ? mine : event) as never);
+}
+
 export function resetMocks() {
   vi.clearAllMocks();
   mocks.transaction.mockImplementation(((run: (tx: typeof prisma) => unknown) =>
@@ -84,7 +92,7 @@ export function resetMocks() {
   ] as never);
   mocks.countOtherTariffs.mockResolvedValue(0);
   mocks.findTariffs.mockResolvedValue([tariff("t_full", 1500)] as never);
-  mocks.countTickets.mockResolvedValue(0);
+  stubTickets(0, 0);
   mocks.createOrder.mockResolvedValue({ id: "ord_1" } as never);
   mocks.findTicket.mockResolvedValue(null);
 }

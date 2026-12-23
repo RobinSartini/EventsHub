@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { sendRegistrationConfirmation } from "@/mail/registration-confirmation";
 
+import { confirmForgottenOrders } from "@/services/orders";
+
 import { post, signInAs } from "@tests/helpers";
 
-import { mocks, order, resetMocks, stubStripe, tariff } from "./fixtures";
+import { mocks, order, resetMocks, stubStripe, stubTickets, tariff } from "./fixtures";
 
 vi.mock("@/mail/registration-confirmation", () => ({
   sendRegistrationConfirmation: vi.fn().mockResolvedValue(undefined),
@@ -141,6 +143,21 @@ describe("POST /orders/:id/confirm", () => {
     expect(await res.json()).toMatchObject({ error: "Event is cancelled, payment refunded" });
   });
 
+  test("the limit of 6 tickets reached by another order during the payment is refunded", async () => {
+    const { cookie } = await pendingOrder();
+    stubTickets(5, 5);
+    const fetchMock = stubStripe(() => succeeded);
+
+    const res = await post("/orders/ord_1/confirm", undefined, cookie);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      error: "At most 6 tickets per event, payment refunded",
+    });
+    expect(fetchMock.mock.calls[1]![0]).toMatch(/\/refunds$/);
+    expect(mocks.createTickets).not.toHaveBeenCalled();
+  });
+
   test("a failed order cannot be confirmed", async () => {
     const { cookie } = await pendingOrder({ status: "failed" });
 
@@ -163,5 +180,63 @@ describe("POST /orders/:id/confirm", () => {
     const res = await post("/orders/ord_1/confirm", undefined);
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe("orders paid but never confirmed by the app", () => {
+  const now = new Date("2027-01-14T20:00:00Z");
+
+  test("only recent pending orders with a payment are checked, once the app had time to confirm", async () => {
+    mocks.findOrders.mockResolvedValue([]);
+
+    await confirmForgottenOrders(now);
+
+    expect(mocks.findOrders).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: "pending",
+          paymentIntentId: { not: null },
+          createdAt: {
+            gte: new Date("2027-01-07T20:00:00Z"),
+            lte: new Date("2027-01-14T19:50:00Z"),
+          },
+        },
+      }),
+    );
+  });
+
+  test("an unpaid order stays pending and does not stop the paid one after it", async () => {
+    mocks.findOrders.mockResolvedValue([
+      order({ id: "ord_0", paymentIntentId: "pi_0" }),
+      order(),
+    ] as never);
+    mocks.readOrder.mockResolvedValue(order() as never);
+    stubStripe((url) =>
+      url.endsWith("/pi_0") ? { ...succeeded, status: "requires_payment_method" } : succeeded,
+    );
+
+    await confirmForgottenOrders(now);
+
+    expect(mocks.updateOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.updateOrder).toHaveBeenCalledWith({
+      where: { id: "ord_1" },
+      data: { status: "paid" },
+    });
+  });
+
+  test("an order that cannot be fulfilled is refunded and does not stop the next one", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.findOrders.mockResolvedValue([order(), order()] as never);
+    mocks.readOrder.mockResolvedValue(order() as never);
+    mocks.lockEvent.mockResolvedValueOnce([{ status: "cancelled", capacity: null }] as never);
+    stubStripe(() => succeeded);
+
+    await confirmForgottenOrders(now);
+
+    expect(mocks.updateOrder.mock.calls.map(([args]) => args.data)).toEqual([
+      { status: "failed" },
+      { status: "paid" },
+    ]);
+    log.mockRestore();
   });
 });

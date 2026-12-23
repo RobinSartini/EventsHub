@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { post, signInAs } from "@tests/helpers";
 
-import { mocks, order, resetMocks, stubStripe, tariff } from "./fixtures";
+import { mocks, order, resetMocks, stubStripe, stubTickets, tariff } from "./fixtures";
 
 vi.mock("@/mail/registration-confirmation", () => ({
   sendRegistrationConfirmation: vi.fn().mockResolvedValue(undefined),
@@ -161,12 +161,27 @@ describe("POST /events/:id/orders", () => {
 
   test("an order larger than the seats the event has left is refused with 409", async () => {
     const { cookie } = await signInAs("user");
-    mocks.countTickets.mockResolvedValue(99);
+    stubTickets(99, 0);
 
     const res = await post("/events/evt_1/orders", twoFull, cookie);
 
     expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "Not enough seats left" });
     expect(mocks.createOrder).not.toHaveBeenCalled();
+  });
+
+  test("tickets already held count towards the limit of 6 per event", async () => {
+    const { cookie } = await signInAs("user");
+    paidStripe();
+
+    stubTickets(5, 5);
+    const refused = await post("/events/evt_1/orders", twoFull, cookie);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: "At most 6 tickets per event" });
+    expect(mocks.createOrder).not.toHaveBeenCalled();
+
+    stubTickets(4, 4);
+    expect((await post("/events/evt_1/orders", twoFull, cookie)).status).toBe(201);
   });
 
   test.each([

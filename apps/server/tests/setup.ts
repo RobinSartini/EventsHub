@@ -35,6 +35,7 @@ vi.mock("@EventsHub/db", () => ({
       create: vi.fn(),
       findUnique: vi.fn(),
       findUniqueOrThrow: vi.fn(),
+      findMany: vi.fn(),
       update: vi.fn(),
     },
     user: {
