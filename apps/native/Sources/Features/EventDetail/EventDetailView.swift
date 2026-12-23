@@ -46,6 +46,7 @@ struct EventDetailView: View {
                 .accessibilitySortPriority(1)
         }
         .toolbar(.hidden, for: .navigationBar)
+        .interactivePopGestureEnabled()
         .task { await viewModel.load() }
     }
 }
